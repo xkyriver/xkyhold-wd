@@ -20,8 +20,8 @@ New-Item -ItemType Directory -Force -Path $logs | Out-Null
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 Start-Transcript -Path (Join-Path $logs "setup-$stamp.log") | Out-Null
 
-$RustVersion = '1.100.0'
-$NodeVersion = '26.8.1'
+$RustVersion = '1.100.1'
+$NodeVersion = '26.15.1'
 
 function Step($text) { Write-Host ""; Write-Host "=== $text" -ForegroundColor Cyan }
 
