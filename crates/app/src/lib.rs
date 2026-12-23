@@ -14,11 +14,11 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use xkyhold_core::backup::{BackupOptions, Issue, IssueKind, Progress, backup};
-use xkyhold_core::check::{check, repair};
+use xkyhold_core::check::{CheckReport, check, repair};
 use xkyhold_core::crypto::Credential;
 use xkyhold_core::destination::{Destination, Dir};
 use xkyhold_core::lock::{Lock, LockKind};
-use xkyhold_core::prune::{forget_older, prune};
+use xkyhold_core::prune::{forget_older, prune, reachable};
 use xkyhold_core::repo::{Options, Repository};
 use xkyhold_core::restore::find;
 use xkyhold_core::rules::{Exclusions, PRESETS};
@@ -461,28 +461,53 @@ pub struct BackupDone {
     pub issues: Vec<Issue>,
 }
 
-/// Keeps the result of a check of this computer's backup: after one that
-/// failed, the next backup repairs. A quick check cannot take back what a
-/// full one found, because it does not read the data.
-pub fn record_check(repo: &Repo, ok: bool, full: bool) -> Result<()> {
+/// Data the next backup can still bring back is missing.
+fn needs_repair(last: &LastCheck) -> bool {
+    !last.ok && !last.newest_ok
+}
+
+/// Keeps the result of a check of this computer's backup, and returns
+/// whether its newest backup is complete, even if an older one is not. A
+/// quick check that went well does not clear damage only a full one can see
+/// (a local folder keeps no checksums): that stays until the next backup
+/// repairs it.
+pub fn record_check(repo: &Repo, report: &CheckReport, full: bool) -> Result<bool> {
+    let ok = report.ok();
+    let newest_ok = ok || newest_whole(repo, report)?;
     Settings::update(|s| {
-        let found_by_full = s.last_check.as_ref().is_some_and(|c| !c.ok && c.full);
-        if s.repo_id.as_deref() == Some(&repo.config.repo_id) && (full || !found_by_full) {
+        if s.repo_id.as_deref() != Some(&repo.config.repo_id) {
+            return Ok(());
+        }
+        let unseen = |c: &LastCheck| c.full && !full && needs_repair(c);
+        if !s.last_check.as_ref().is_some_and(unseen) {
             s.last_check = Some(LastCheck {
                 time: now_iso(),
                 ok,
                 full,
+                newest_ok,
             });
         }
         Ok(())
-    })
-    .map(|_| ())
+    })?;
+    Ok(newest_ok)
+}
+
+/// After a check that failed: is the newest backup of this computer complete
+/// all the same, because only older ones need what is gone?
+fn newest_whole(repo: &Repo, report: &CheckReport) -> Result<bool> {
+    let lost = report.missing_packs.len() + report.damaged_packs.len() + report.damaged_blobs;
+    if lost > 0 {
+        return Ok(false);
+    }
+    let Some(newest) = latest_of_this_computer(repo)? else {
+        return Ok(false);
+    };
+    Ok(reachable(repo, &[newest]).is_ok_and(|ids| ids.iter().all(|id| repo.locate(id).is_some())))
 }
 
 /// After a check that failed: takes out of the index what is really lost,
-/// so that the backup about to run uploads it again. Damage that only a full
-/// check saw is looked for the same way where the destination keeps no
-/// checksums (a local folder).
+/// so that the backup about to run uploads it again. Where the destination
+/// keeps no checksums (a local folder), damage is found by reading it all.
 fn repair_lost(
     repo: &mut Repo,
     dest: Arc<dyn Destination>,
@@ -492,12 +517,18 @@ fn repair_lost(
     let mut lock = Lock::acquire(dest.clone(), LockKind::Prune, &device())?;
     let done = (|| {
         repo.load_index()?;
-        let full = full
+        let mut report = check(repo, false, cancel, &mut |_| {})?;
+        // Something cannot be read, but no pack is known to be at fault.
+        let unexplained =
+            !report.ok() && report.missing_packs.is_empty() && report.damaged_packs.is_empty();
+        if (full || unexplained)
             && dest
-                .list(Dir::Packs, true)?
+                .list(Dir::Packs, false)?
                 .iter()
-                .any(|p| p.sha256.is_none());
-        let report = check(repo, full, cancel, &mut |_| {})?;
+                .any(|p| p.sha256.is_none())
+        {
+            report = check(repo, true, cancel, &mut |_| {})?;
+        }
         repair(repo, &report)
     })();
     lock.release();
@@ -541,7 +572,7 @@ pub fn run_backup(
     // Checks are kept for this computer's own backup only.
     let settings = Settings::load()?;
     let ours = settings.repo_id.as_deref() == Some(&repo.config.repo_id);
-    let failed = settings.last_check.filter(|c| ours && !c.ok);
+    let failed = settings.last_check.filter(|c| ours && needs_repair(c));
     let mut repaired = false;
     let sent_before = repo.uploaded_bytes;
     if let Some(found) = &failed {
@@ -688,10 +719,10 @@ pub fn latest_of_this_computer(repo: &Repo) -> Result<Option<Snapshot>> {
 fn latest_of(repo: &Repo, device: &str, home: &Path) -> Result<Option<Snapshot>> {
     let home = home.to_string_lossy().to_lowercase();
     Ok(repo.list_snapshots()?.into_iter().rev().find(|s| {
-        s.device == device
-            && s.origin
-                .as_ref()
-                .is_some_and(|o| o.path.to_lowercase() == home)
+        // `home` is what the engine writes on Linux, where the tests also run.
+        let path = s.origin.as_ref().map(|o| &o.path);
+        let path = path.or(s.home.as_ref().map(|h| &h.path));
+        s.device == device && path.is_some_and(|p| p.to_lowercase() == home)
     }))
 }
 

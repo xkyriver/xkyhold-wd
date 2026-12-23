@@ -129,6 +129,8 @@ impl Setup {
 #[test]
 fn a_backup_after_a_failed_check_sends_lost_data_again() {
     let s = Setup::new();
+    // Only the first backup has the old text.
+    std::fs::write(s.home.join("Documents/1"), "changed").unwrap();
     for pack in s.packs() {
         std::fs::remove_file(pack).unwrap();
     }
@@ -140,7 +142,12 @@ fn a_backup_after_a_failed_check_sends_lost_data_again() {
     assert!(!out.contains("removing old"), "{out}");
     assert!(!s.check_pending());
     s.assert_restores();
-    // Once is enough.
+    // The first backup lost the old text for good. The newest is whole, so the
+    // check says so and there is nothing left to repair.
+    let out = s.run(&["check"], false);
+    assert!(out.contains("Your latest backup is complete"), "{out}");
+    let settings = std::fs::read_to_string(s.settings()).unwrap();
+    assert!(settings.contains("newest_ok = true"), "{settings}");
     let out = s.run(&["backup"], true);
     assert!(!out.contains("repairing"), "{out}");
     assert!(out.contains("removing old"), "{out}");
@@ -162,5 +169,26 @@ fn damage_found_by_a_full_check_is_repaired() {
     assert!(s.check_pending());
     let out = s.run(&["backup"], true);
     assert!(out.contains("repairing"), "{out}");
+    s.assert_restores();
+}
+
+/// A quick check fails on a damaged folder list without knowing which pack
+/// it is in: the repair has to look for it.
+#[test]
+fn a_damaged_folder_list_is_found_and_repaired() {
+    let s = Setup::new();
+    let size = |p: &PathBuf| std::fs::metadata(p).unwrap().len();
+    let pack = s.packs().into_iter().min_by_key(size).unwrap();
+    let mut data = std::fs::read(&pack).unwrap();
+    let middle = data.len() / 2;
+    data[middle] ^= 0xff;
+    std::fs::write(&pack, data).unwrap();
+    // Read it from the backup, not from this computer's cache, if there is one.
+    let _ = std::fs::remove_dir_all(s.home.join("AppData/Local/xkyhold-wd/cache"));
+    let out = s.run(&["check"], false);
+    assert!(!out.contains("Your latest backup is complete"), "{out}");
+    let out = s.run(&["backup"], true);
+    assert!(out.contains("repairing"), "{out}");
+    assert!(!pack.exists(), "the damaged pack is out of the way");
     s.assert_restores();
 }

@@ -294,7 +294,9 @@ function finished(done: JobDone): void {
     app.notice = t('Your backup is complete and intact: {n} pieces of data checked.', { n: num(s.blobs).toLocaleString() })
     app.lastCheck = { ok: true, text: app.notice, time: new Date().toISOString() }
   } else {
-    app.error = t('Part of this backup is damaged or missing. Make a new backup now so that your files are saved again.')
+    app.error = s.newest_ok
+      ? t('Your latest backup is complete, but an older one lost data that this computer no longer has.')
+      : t('Part of this backup is damaged or missing. Make a new backup now so that your files are saved again.')
     app.lastCheck = { ok: false, text: app.error, time: new Date().toISOString() }
   }
   void refresh()

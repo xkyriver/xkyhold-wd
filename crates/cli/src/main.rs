@@ -557,7 +557,7 @@ fn run(cli: &Cli) -> Result<()> {
         Command::Check { full } => {
             let repo = open(cli)?;
             let report = check(&repo, *full, None, &mut |_| {})?;
-            xkyhold_wd_app::record_check(&repo, report.ok(), *full)?;
+            let newest_ok = xkyhold_wd_app::record_check(&repo, &report, *full)?;
             if report.ok() {
                 println!(
                     "The backup is complete: {} packs, {} pieces of data checked.",
@@ -565,6 +565,11 @@ fn run(cli: &Cli) -> Result<()> {
                 );
             } else {
                 println!("Problems found: {report:?}");
+                if newest_ok {
+                    println!(
+                        "Your latest backup is complete, but an older one lost data that this computer no longer has."
+                    );
+                }
                 return Err(Error::Authentication("the backup is damaged"));
             }
         }

@@ -54,6 +54,10 @@ pub struct LastCheck {
     /// Every piece of data was downloaded, not only listed.
     #[serde(default)]
     pub full: bool,
+    /// The newest backup is whole, even if an older one is not: there is
+    /// nothing to repair.
+    #[serde(default)]
+    pub newest_ok: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -186,6 +190,7 @@ mod tests {
                 time: "2026-11-14T11:00:00.000Z".into(),
                 ok: false,
                 full: true,
+                newest_ok: false,
             }),
             ..Default::default()
         };

@@ -206,6 +206,8 @@ export const ptPT: Record<string, string> = {
   '{n} already there were left as they were.': '{n} que já lá estavam ficaram como estavam.',
   '{n} could not be restored here.': 'Não foi possível restaurar {n} aqui.',
   'Your backup is complete and intact: {n} pieces of data checked.': 'A tua cópia está completa e intacta: {n} blocos de dados verificados.',
+  'Your latest backup is complete, but an older one lost data that this computer no longer has.':
+    'A tua cópia mais recente está completa, mas uma mais antiga perdeu dados que este computador já não tem.',
   'Part of this backup is damaged or missing. Make a new backup now so that your files are saved again.': 'Parte desta cópia de segurança está danificada ou em falta. Faz agora uma cópia nova para os ficheiros voltarem a ficar guardados.',
   'Node.js packages (node_modules)': 'Pacotes Node.js (node_modules)',
   'Rust build folders (target, next to Cargo.toml)': 'Pastas de compilação Rust (target, ao lado de Cargo.toml)',
