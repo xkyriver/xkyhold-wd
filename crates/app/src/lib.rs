@@ -14,8 +14,9 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use xkyhold_core::backup::{BackupOptions, Issue, IssueKind, Progress, backup};
+use xkyhold_core::check::{check, repair};
 use xkyhold_core::crypto::Credential;
-use xkyhold_core::destination::Destination;
+use xkyhold_core::destination::{Destination, Dir};
 use xkyhold_core::lock::{Lock, LockKind};
 use xkyhold_core::prune::{forget_older, prune};
 use xkyhold_core::repo::{Options, Repository};
@@ -30,7 +31,7 @@ use xkyhold_dest_local::LocalFolder;
 use xkyhold_secrets::{MemorySecrets, SecretStore, SystemKeyring, google_refresh, repo_key};
 use zeroize::Zeroizing;
 
-pub use settings::{LastBackup, Settings, Target, What};
+pub use settings::{LastBackup, LastCheck, Settings, Target, What};
 
 pub type Repo = Repository<Arc<dyn Destination>>;
 
@@ -86,20 +87,34 @@ pub fn issues_path() -> Result<PathBuf> {
 }
 
 /// Writes the list of items the last backup could not store, with why.
-pub fn save_issues(snapshot_time: &str, issues: &[Issue]) -> Result<PathBuf> {
+pub fn save_issues(snapshot: &Snapshot, issues: &[Issue]) -> Result<PathBuf> {
     let path = issues_path()?;
     std::fs::create_dir_all(path.parent().expect("has a parent"))?;
-    let mut text = format!("Backup of {snapshot_time}: items not stored\r\n");
+    std::fs::write(&path, issues_text(snapshot, issues))?;
+    Ok(path)
+}
+
+fn issues_text(snapshot: &Snapshot, issues: &[Issue]) -> String {
+    let mut text = format!("Backup of {}: items not stored\r\n", snapshot.time);
     for issue in issues {
         let why = match issue.kind {
             IssueKind::Locked => "in use by another program",
             IssueKind::CloudOnly => "online-only (not downloaded)",
             IssueKind::BadName => "name Windows reports as invalid",
+            IssueKind::Unreadable => "could not be read (no permission, or it changed meanwhile)",
         };
         text.push_str(&format!("{}\t{why}\r\n", issue.path));
     }
-    std::fs::write(&path, text)?;
-    Ok(path)
+    // The engine names only the first unreadable items.
+    let named = issues
+        .iter()
+        .filter(|i| i.kind == IssueKind::Unreadable)
+        .count() as u64;
+    let more = snapshot.stats.skipped.saturating_sub(named);
+    if more > 0 {
+        text.push_str(&format!("and {more} more that could not be read\r\n"));
+    }
+    text
 }
 
 pub fn cache_options() -> Options {
@@ -409,6 +424,7 @@ impl LocalLock {
 
 /// Items a backup could not store (decision D2): in use by another
 /// program, online-only, or with a name Windows reports as invalid.
+/// Unreadable items are counted apart, in `skipped`.
 pub fn not_stored(stats: &xkyhold_core::snapshot::Stats) -> u64 {
     stats.locked.unwrap_or(0) + stats.cloud_only.unwrap_or(0) + stats.bad_names.unwrap_or(0)
 }
@@ -440,12 +456,63 @@ pub struct BackupDone {
     pub forgotten: usize,
     /// A failure while removing old backups; the new backup is safe.
     pub cleanup_error: Option<Error>,
-    /// Items not stored (locked, online-only, bad names), with why.
+    /// Items not stored (locked, online-only, bad names, and the first
+    /// unreadable ones), with why.
     pub issues: Vec<Issue>,
 }
 
-/// Backs up the user folder by `what`, under the repository lock, then
-/// removes backups older than `keep_months` (0 keeps everything).
+/// Keeps the result of a check of this computer's backup: after one that
+/// failed, the next backup repairs. A quick check cannot take back what a
+/// full one found, because it does not read the data.
+pub fn record_check(repo: &Repo, ok: bool, full: bool) -> Result<()> {
+    Settings::update(|s| {
+        let found_by_full = s.last_check.as_ref().is_some_and(|c| !c.ok && c.full);
+        if s.repo_id.as_deref() == Some(&repo.config.repo_id) && (full || !found_by_full) {
+            s.last_check = Some(LastCheck {
+                time: now_iso(),
+                ok,
+                full,
+            });
+        }
+        Ok(())
+    })
+    .map(|_| ())
+}
+
+/// After a check that failed: takes out of the index what is really lost,
+/// so that the backup about to run uploads it again. Damage that only a full
+/// check saw is looked for the same way where the destination keeps no
+/// checksums (a local folder).
+fn repair_lost(
+    repo: &mut Repo,
+    dest: Arc<dyn Destination>,
+    full: bool,
+    cancel: Option<&AtomicBool>,
+) -> Result<()> {
+    let mut lock = Lock::acquire(dest.clone(), LockKind::Prune, &device())?;
+    let done = (|| {
+        repo.load_index()?;
+        let full = full
+            && dest
+                .list(Dir::Packs, true)?
+                .iter()
+                .any(|p| p.sha256.is_none());
+        let report = check(repo, full, cancel, &mut |_| {})?;
+        repair(repo, &report)
+    })();
+    lock.release();
+    log(&format!(
+        "repaired the index: {} lost packs taken out",
+        done?
+    ));
+    Ok(())
+}
+
+/// Backs up the user folder by `what`, under the repository lock. Before
+/// it, repairs what a failed check found; after it, removes backups older
+/// than `keep_months` (0 keeps everything), but not in a backup that
+/// followed a failed check. `on_phase` hears "repair", "backup" (only after
+/// a repair) and "cleanup".
 #[allow(clippy::too_many_arguments)]
 pub fn run_backup(
     repo: &mut Repo,
@@ -455,7 +522,7 @@ pub fn run_backup(
     keep_months: u32,
     cancel: Option<&AtomicBool>,
     on_progress: &mut dyn FnMut(&Progress),
-    on_cleanup: &mut dyn FnMut(),
+    on_phase: &mut dyn FnMut(&'static str),
 ) -> Result<BackupDone> {
     let home = home()?;
     let exclusions = exclusions(&home, what, repo_path)?;
@@ -471,7 +538,22 @@ pub fn run_backup(
     };
     let _here = LocalLock::take()?;
     let device = device();
+    // Checks are kept for this computer's own backup only.
+    let settings = Settings::load()?;
+    let ours = settings.repo_id.as_deref() == Some(&repo.config.repo_id);
+    let failed = settings.last_check.filter(|c| ours && !c.ok);
+    let mut repaired = false;
     let sent_before = repo.uploaded_bytes;
+    if let Some(found) = &failed {
+        on_phase("repair");
+        match repair_lost(repo, dest.clone(), found.full, cancel) {
+            Ok(()) => repaired = true,
+            Err(Error::Aborted) => return Err(Error::Aborted),
+            // A backup now is still worth having; the next one tries again.
+            Err(e) => log(&format!("could not repair before the backup: {e}")),
+        }
+        on_phase("backup");
+    }
     let mut issues = Vec::new();
     let mut lock = Lock::acquire(dest.clone(), LockKind::Backup, &device)?;
     let result = (|| {
@@ -492,10 +574,22 @@ pub fn run_backup(
     lock.release();
     let snapshot = result?;
     let uploaded = repo.uploaded_bytes - sent_before;
-    let (forgotten, cleanup_error) = if keep_months == 0 {
+    if repaired {
+        // Only a new check can say that all is well: until then, unknown.
+        let cleared = Settings::update(|s| {
+            if s.last_check == failed {
+                s.last_check = None;
+            }
+            Ok(())
+        });
+        if let Err(e) = cleared {
+            log(&format!("the repair could not be recorded: {e}"));
+        }
+    }
+    let (forgotten, cleanup_error) = if keep_months == 0 || failed.is_some() {
         (0, None)
     } else {
-        on_cleanup();
+        on_phase("cleanup");
         match forget(repo, dest, repo_path, keep_months) {
             Ok(n) => (n, None),
             Err(e) => (0, Some(e)),
@@ -726,6 +820,39 @@ mod tests {
         let what = what_from_snapshot(&snap);
         assert_eq!(what.only, ["Documents", "Desktop"]);
         assert_eq!(what.leave_out, ["Documents/Old"]);
+    }
+
+    #[test]
+    fn unreadable_items_are_listed_and_counted_once() {
+        let snap = Snapshot {
+            format: Some(2),
+            id: "a".into(),
+            time: "t".into(),
+            device: "d".into(),
+            home: None,
+            origin: None,
+            roots: vec![],
+            stats: xkyhold_core::snapshot::Stats {
+                skipped: 3,
+                locked: Some(1),
+                ..Default::default()
+            },
+            parent: None,
+        };
+        let issue = |path: &str, kind| Issue {
+            path: path.into(),
+            kind,
+        };
+        let issues = [
+            issue("mail.pst", IssueKind::Locked),
+            issue("secret", IssueKind::Unreadable),
+        ];
+        let text = issues_text(&snap, &issues);
+        assert_eq!(text.matches("mail.pst").count(), 1);
+        assert_eq!(text.matches("secret").count(), 1);
+        assert!(text.contains("and 2 more that could not be read"), "{text}");
+        // `skipped` holds the unreadable ones; the two are added together.
+        assert_eq!(not_stored(&snap.stats), 1);
     }
 
     #[test]

@@ -373,10 +373,10 @@ fn backup_now(s: &Settings) -> Result<BackupDone> {
         s.keep_months,
         None,
         &mut |_| {},
-        &mut || {},
+        &mut |_| {},
     )?;
     // Decision D2: the list of what was not stored stays on this computer.
-    if let Err(e) = crate::save_issues(&done.snapshot.time, &done.issues) {
+    if let Err(e) = crate::save_issues(&done.snapshot, &done.issues) {
         crate::log(&format!(
             "the list of items not stored could not be written: {e}"
         ));

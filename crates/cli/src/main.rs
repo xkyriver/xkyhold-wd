@@ -306,7 +306,7 @@ fn run(cli: &Cli) -> Result<()> {
             presets,
             patterns,
         } => {
-            let mut settings = Settings::load()?;
+            let settings = Settings::load()?;
             let (target, configured) = target(cli, &settings)?;
             let (dest, repo_path) =
                 xkyhold_wd_app::destination(&target, &settings, cli.limit_upload)?;
@@ -346,19 +346,26 @@ fn run(cli: &Cli) -> Result<()> {
                 keep,
                 None,
                 &mut ticker(),
-                &mut || eprintln!("  removing old backups…"),
+                &mut |phase| match phase {
+                    "repair" => eprintln!("  repairing what the last check found…"),
+                    "cleanup" => eprintln!("  removing old backups…"),
+                    _ => {}
+                },
             )?;
             let snap = &done.snapshot;
             let s = &snap.stats;
             if configured {
-                settings.last_backup = Some(LastBackup {
-                    time: snap.time.clone(),
-                    files: s.files,
-                    bytes: s.bytes,
-                    skipped: s.skipped,
-                    not_stored: xkyhold_wd_app::not_stored(s),
-                });
-                settings.save()?;
+                // Read again: the backup may have changed the settings.
+                Settings::update(|settings| {
+                    settings.last_backup = Some(LastBackup {
+                        time: snap.time.clone(),
+                        files: s.files,
+                        bytes: s.bytes,
+                        skipped: s.skipped,
+                        not_stored: xkyhold_wd_app::not_stored(s),
+                    });
+                    Ok(())
+                })?;
             }
             println!(
                 "Backup {} done in {} s: {} files ({}), {} sent.",
@@ -397,7 +404,7 @@ fn run(cli: &Cli) -> Result<()> {
                 }
             }
             if !done.issues.is_empty() {
-                let list = xkyhold_wd_app::save_issues(&snap.time, &done.issues)?;
+                let list = xkyhold_wd_app::save_issues(snap, &done.issues)?;
                 println!("  The items not stored are listed in {}", list.display());
             }
             if let Some(e) = done.cleanup_error {
@@ -550,6 +557,7 @@ fn run(cli: &Cli) -> Result<()> {
         Command::Check { full } => {
             let repo = open(cli)?;
             let report = check(&repo, *full, None, &mut |_| {})?;
+            xkyhold_wd_app::record_check(&repo, report.ok(), *full)?;
             if report.ok() {
                 println!(
                     "The backup is complete: {} packs, {} pieces of data checked.",

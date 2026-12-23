@@ -42,6 +42,10 @@
     {#if working && app.job?.cleaning}
       <h1>{t('Removing old backups…')}</h1>
       <p class="small muted">{t('Your new backup is already safe.')}</p>
+    {:else if working && app.job?.repairing}
+      <h1>{t('Repairing your backup…')}</h1>
+      <p class="small muted">{t('The last check found missing data. What this computer still has is sent again.')}</p>
+      <div><button class="btn" onclick={stopJob}>{t('Stop')}</button></div>
     {:else if working && app.job}
       <h1>{t('Backing up…')}</h1>
       {#if app.job.files === 0 && !app.job.current}

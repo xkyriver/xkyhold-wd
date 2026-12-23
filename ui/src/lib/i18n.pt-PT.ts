@@ -14,6 +14,9 @@ export const ptPT: Record<string, string> = {
   'Back up now': 'Fazer cópia agora',
   'Not now': 'Agora não',
   'Backing up…': 'A fazer a cópia de segurança…',
+  'Repairing your backup…': 'A reparar a tua cópia de segurança…',
+  'The last check found missing data. What this computer still has is sent again.':
+    'A última verificação encontrou dados em falta. O que este computador ainda tem é enviado outra vez.',
   'Untick the folders you do not want in your backup.': 'Desmarca as pastas que não queres na cópia de segurança.',
   Folder: 'Pasta',
   'This folder could not be read.': 'Não foi possível ler esta pasta.',

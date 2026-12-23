@@ -45,6 +45,17 @@ pub struct LastBackup {
     pub not_stored: u64,
 }
 
+/// The last check of this backup. One that failed makes the next backup
+/// repair, which then removes it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LastCheck {
+    pub time: String,
+    pub ok: bool,
+    /// Every piece of data was downloaded, not only listed.
+    #[serde(default)]
+    pub full: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -63,6 +74,7 @@ pub struct Settings {
     /// "system", "light" or "dark".
     pub theme: String,
     pub last_backup: Option<LastBackup>,
+    pub last_check: Option<LastCheck>,
     /// Automatic backups (Task Scheduler): "off", "hourly", "daily" or "weekly".
     pub automatic: String,
     /// Also notify when an automatic backup goes well (problems always do).
@@ -85,6 +97,7 @@ impl Default for Settings {
             language: None,
             theme: "system".into(),
             last_backup: None,
+            last_check: None,
             automatic: "off".into(),
             notify_success: false,
             last_reminded: None,
@@ -168,6 +181,11 @@ mod tests {
                 bytes: 9,
                 skipped: 0,
                 not_stored: 2,
+            }),
+            last_check: Some(LastCheck {
+                time: "2026-11-14T11:00:00.000Z".into(),
+                ok: false,
+                full: true,
             }),
             ..Default::default()
         };

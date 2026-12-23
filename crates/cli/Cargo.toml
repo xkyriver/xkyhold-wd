@@ -19,5 +19,8 @@ xkyhold-core.workspace = true
 xkyhold-dest-drive.workspace = true
 zeroize.workspace = true
 
+[dev-dependencies]
+tempfile.workspace = true
+
 [lints]
 workspace = true

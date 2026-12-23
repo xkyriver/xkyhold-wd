@@ -13,6 +13,7 @@ export interface Job {
   files: number
   bytes: number
   current: string
+  repairing: boolean
   cleaning: boolean
 }
 
@@ -126,7 +127,7 @@ export async function refresh(): Promise<Status> {
   applyLanguage(status.settings.language)
   applyTheme(status.settings.theme)
   if (status.job && !app.job) {
-    app.job = { kind: status.job as Job['kind'], files: 0, bytes: 0, current: '', cleaning: false }
+    app.job = { kind: status.job as Job['kind'], files: 0, bytes: 0, current: '', repairing: false, cleaning: false }
   }
   return status
 }
@@ -185,7 +186,7 @@ export async function saveSettings(patch: Parameters<typeof api.saveSettings>[0]
 }
 
 function startJob(kind: Job['kind']): void {
-  app.job = { kind, files: 0, bytes: 0, current: '', cleaning: false }
+  app.job = { kind, files: 0, bytes: 0, current: '', repairing: false, cleaning: false }
   app.error = null
   app.notice = null
   app.noticeFolder = null
@@ -302,6 +303,7 @@ function finished(done: JobDone): void {
 export async function start(): Promise<void> {
   await on.progress((p) => {
     if (!app.job) return
+    app.job.repairing = p.kind === 'repair'
     if (p.kind === 'cleanup') app.job.cleaning = true
     else Object.assign(app.job, { files: p.files, bytes: p.bytes, current: p.current })
   })

@@ -341,6 +341,7 @@ fn adopt(state: &AppState, target: Target, session: Session, remember: bool) -> 
     Settings::update(|s| {
         if s.repo_id.as_deref() != Some(&session.repo.config.repo_id) {
             s.last_backup = latest.as_ref().map(last_backup);
+            s.last_check = None;
             // Back to a backup this computer made: keep choosing as it did.
             if s.what == What::default()
                 && let Some(l) = &latest
@@ -540,9 +541,9 @@ async fn backup_now(app: AppHandle, state: State<'_, AppState>) -> Res<()> {
             settings.keep_months,
             Some(cancel),
             &mut |p| progress.send("backup", p.files, p.bytes, &p.current),
-            &mut || {
+            &mut |phase| {
                 let event = ProgressEvent {
-                    kind: "cleanup",
+                    kind: phase,
                     files: 0,
                     bytes: 0,
                     current: String::new(),
@@ -552,7 +553,7 @@ async fn backup_now(app: AppHandle, state: State<'_, AppState>) -> Res<()> {
         )?;
         let st = &done.snapshot.stats;
         // Decision D2: the backup keeps the counts, this computer the list.
-        let issues_file = match xkyhold_wd_app::save_issues(&done.snapshot.time, &done.issues) {
+        let issues_file = match xkyhold_wd_app::save_issues(&done.snapshot, &done.issues) {
             Ok(path) => Some(path.display().to_string()),
             Err(e) => {
                 xkyhold_wd_app::log(&format!(
@@ -884,6 +885,7 @@ async fn check_start(app: AppHandle, state: State<'_, AppState>, full: bool) -> 
         let report = xkyhold_core::check::check(&s.repo, full, Some(cancel), &mut |n| {
             progress.send("check", n as u64, 0, "")
         })?;
+        xkyhold_wd_app::record_check(&s.repo, report.ok(), full)?;
         Ok(json!({
             "ok": report.ok(), "packs": report.packs, "blobs": report.blobs_checked,
             "missing_packs": report.missing_packs.len(), "damaged_packs": report.damaged_packs.len(),

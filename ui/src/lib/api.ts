@@ -100,7 +100,7 @@ export interface UiError {
 }
 
 export interface ProgressEvent {
-  kind: 'backup' | 'cleanup' | 'restore' | 'check'
+  kind: 'backup' | 'repair' | 'cleanup' | 'restore' | 'check'
   files: number
   bytes: number
   current: string
