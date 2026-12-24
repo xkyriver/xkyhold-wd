@@ -335,7 +335,9 @@ Melhorias pendentes vistas na Fase 7 (21/11/2026), sem data:
 - **Ecrã "O que guardar"**, trazido do lx (`4809fb0`): um visto quer dizer sempre "vai para a cópia"; as definições guardadas não mudam (`presets` continua a ser o que fica de fora). Resumo do que fica de fora, dois grupos, sugestões vazias recolhidas, aviso único e a lista de pastas com as que uma sugestão deixa de fora (`scan.rs`, com testes).
 - **Diferenças do Windows:** Transferências, Docker, WSL e discos virtuais estão em "Pastas grandes", e também as caches das apps, porque `Packages\*\LocalCache` pode ter definições e ficheiros das apps da Microsoft Store. "Discos de máquinas virtuais" (`**/*.vhdx`) já deixava de fora os discos do WSL e do Docker, mesmo sem essas sugestões: o ecrã agora mostra-o.
 - **Visto na VM:** o ecrã em inglês claro e em português escuro, com as definições gravadas certas e uma cópia que as respeitou; aviso único uma só vez; 20 testes. **Instalador 1.0.1 por cima da 1.0.0:** definições, chave e tarefa iguais; a tarefa fez uma cópia com cada versão, o Agendador deu resultado 0, `check --full` sem problemas e 31 ficheiros restaurados iguais. A desinstalação tirou a tarefa.
-- **Por ver:** a lista vazia e "só algumas pastas" no ecrã novo, o assistente, e o Drive com o build de produção da 1.0.1.
+- **Repetido com o motor `664d0cb`** (instalador final feito em `b360a0f`): 20 testes na VM e a mesma instalação por cima da 1.0.0, com o mesmo resultado. Visto também o assistente numa pasta local, sem aviso para quem começa agora, e "só algumas pastas": "Continuar" desligado sem nenhuma escolhida, e a cópia só com as escolhidas.
+- **Falha vista, por corrigir (o lx tem o mesmo ecrã):** com "só algumas pastas", uma sugestão com visto diz "Na cópia" mesmo quando a pasta não foi escolhida e não é guardada (Transferências, por exemplo).
+- **Por ver:** o Drive com o build de produção da 1.0.1.
 - Notas da release em `docs/releases/1.0.1.md`. Faltam o "sim" do proprietário, a data no `CHANGELOG.md`, o push, a etiqueta e a release.
 
 ## 8. Questões em aberto
