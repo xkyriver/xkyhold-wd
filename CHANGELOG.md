@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.2 — unreleased
+## 1.0.2 — 2026-12-24
 
 - With "Only some folders", a chosen folder that had been left out of the
   whole user folder before was not saved, without a word. It is saved now.
