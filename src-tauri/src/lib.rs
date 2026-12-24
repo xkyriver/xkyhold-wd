@@ -1043,6 +1043,8 @@ struct FolderInfo {
     mount: bool,
     cloud: bool,
     always_out: bool,
+    /// Suggestions that leave it out while they are on.
+    presets: Vec<&'static str>,
 }
 
 #[tauri::command]
@@ -1057,12 +1059,14 @@ async fn folders(path: String) -> Res<Vec<FolderInfo>> {
                  mount,
                  cloud,
                  always_out,
+                 presets,
              }| FolderInfo {
                 name,
                 text_name,
                 mount,
                 cloud,
                 always_out,
+                presets,
             },
         )
         .collect())

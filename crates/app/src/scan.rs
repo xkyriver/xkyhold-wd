@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use xkyhold_core::rules::{DEFAULTS, PRESETS, glob_match};
+use xkyhold_core::rules::{DEFAULTS, PRESETS, Preset, glob_match};
 use xkyhold_core::{Error, Result};
 
 /// Top-level folders that cloud storage apps keep in sync. They are backed
@@ -38,6 +38,8 @@ pub struct Folder {
     pub cloud: bool,
     /// Always left out (temporary files, registry hives, this app's state).
     pub always_out: bool,
+    /// The suggestions that leave this folder out while they are on.
+    pub presets: Vec<&'static str>,
 }
 
 /// Windows names ignore case: compare folded, as the engine's rules do.
@@ -53,6 +55,15 @@ fn always_out(rel: &str) -> bool {
         .iter()
         .flat_map(|(_, patterns)| patterns.iter())
         .any(|p| matches(p, rel))
+}
+
+/// The suggestions that match `rel`, an item directly inside `dir`.
+fn presets_of<'a>(dir: &'a Path, rel: &'a str) -> impl Iterator<Item = &'static Preset> + 'a {
+    PRESETS.iter().filter(move |p| {
+        p.patterns.iter().any(|g| matches(g, rel))
+            && p.beside
+                .is_none_or(|file| dir.join(file).symlink_metadata().is_ok_and(|m| m.is_file()))
+    })
 }
 
 fn is_cloud(name: &str) -> bool {
@@ -93,6 +104,7 @@ pub fn folders(home: &Path, rel: &str) -> Result<Vec<Folder>> {
             mount: false,
             cloud: rel_path.is_empty() && is_cloud(&name),
             always_out: always_out(&child),
+            presets: presets_of(&dir, &child).map(|p| p.id).collect(),
             name,
         });
     }
@@ -125,13 +137,7 @@ pub fn preset_sizes(home: &Path, cancel: &AtomicBool) -> Result<HashMap<&'static
             if always_out(&child) {
                 continue;
             }
-            let preset = PRESETS.iter().find(|p| {
-                p.patterns.iter().any(|g| matches(g, &child))
-                    && p.beside.is_none_or(|file| {
-                        dir.join(file).symlink_metadata().is_ok_and(|m| m.is_file())
-                    })
-            });
-            if let Some(preset) = preset {
+            if let Some(preset) = presets_of(&dir, &child).next() {
                 let size = if kind.is_dir() {
                     tree_size(&entry.path(), cancel)
                 } else {
@@ -228,6 +234,100 @@ mod tests {
         assert_eq!(sizes["node-modules"], 1000);
         assert_eq!(sizes["downloads"], 500);
         assert_eq!(sizes["rust-target"], 300);
+    }
+
+    /// Only suggestions both systems have, so it runs on Linux too.
+    #[test]
+    fn folders_know_their_suggestions() {
+        let home = tempfile::tempdir().unwrap();
+        let h = home.path();
+        for d in [
+            "downloads",
+            "Photos/target",
+            "code/app/Node_Modules/lib/node_modules",
+            "code/rs/target",
+            "code/java/target",
+            "code/both/target",
+            "code/py/.venv",
+        ] {
+            std::fs::create_dir_all(h.join(d)).unwrap();
+        }
+        for f in [
+            "code/rs/Cargo.toml",
+            "code/java/pom.xml",
+            "code/both/Cargo.toml",
+            "code/both/pom.xml",
+        ] {
+            std::fs::write(h.join(f), b"x").unwrap();
+        }
+        // A folder of that name is not the file a suggestion looks for.
+        std::fs::create_dir_all(h.join("Photos/Cargo.toml")).unwrap();
+
+        let presets = |rel: &str, name: &str| {
+            let list = folders(h, rel).unwrap();
+            let found = list.into_iter().find(|f| f.name == name);
+            found.unwrap().presets
+        };
+        // Names match without regard to case.
+        assert_eq!(presets("", "downloads"), ["downloads"]);
+        assert_eq!(presets("code/app", "Node_Modules"), ["node-modules"]);
+        assert_eq!(presets("code/py", ".venv"), ["python-venv"]);
+        // A build folder only counts beside its project file.
+        assert_eq!(presets("code/rs", "target"), ["rust-target"]);
+        assert_eq!(presets("code/java", "target"), ["maven-target"]);
+        assert_eq!(
+            presets("code/both", "target"),
+            ["rust-target", "maven-target"]
+        );
+        assert!(presets("Photos", "target").is_empty());
+        assert!(presets("", "code").is_empty());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_suggestions() {
+        let home = tempfile::tempdir().unwrap();
+        let h = home.path();
+        let wsl = "AppData/Local/Packages/Distro/LocalState";
+        for d in [
+            wsl,
+            "AppData/Local/Packages/Distro/LocalCache",
+            "AppData/Local/Docker/wsl",
+            "VMs",
+        ] {
+            std::fs::create_dir_all(h.join(d)).unwrap();
+        }
+        std::fs::write(h.join(wsl).join("ext4.vhdx"), [0u8; 40]).unwrap();
+        std::fs::write(h.join("AppData/Local/Docker/wsl/data.vhdx"), [0u8; 20]).unwrap();
+        std::fs::write(h.join("VMs/box.vhdx"), [0u8; 5]).unwrap();
+
+        let presets = |rel: &str, name: &str| {
+            let list = folders(h, rel).unwrap();
+            let found = list.into_iter().find(|f| f.name == name);
+            found.unwrap().presets
+        };
+        assert_eq!(presets("AppData/Local", "Docker"), ["containers"]);
+        let distro = "AppData/Local/Packages/Distro";
+        assert_eq!(presets(distro, "LocalCache"), ["app-caches"]);
+        assert!(presets(distro, "LocalState").is_empty());
+
+        // Each file counts once, under its first suggestion.
+        let sizes = preset_sizes(h, &AtomicBool::new(false)).unwrap();
+        assert_eq!(sizes["wsl-disks"], 40);
+        assert_eq!(sizes["containers"], 20);
+        assert_eq!(sizes["vm-images"], 5);
+        // The window relies on this: leaving virtual machine disks out
+        // leaves the WSL disks out too.
+        let ex = xkyhold_core::rules::Exclusions {
+            presets: vec!["vm-images".into()],
+            ..Default::default()
+        };
+        let out = xkyhold_core::rules::Matcher::new(&ex);
+        let disk = format!("{wsl}/ext4.vhdx");
+        assert_eq!(
+            out.check(disk.as_bytes()),
+            xkyhold_core::rules::Verdict::LeaveOut
+        );
     }
 
     #[test]

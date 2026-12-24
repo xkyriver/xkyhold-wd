@@ -2,7 +2,7 @@
   // What goes into the backup (PLAN.md 4.6): the whole user folder by
   // default, or chosen folders; folders, suggestions and patterns to leave
   // out. Links, junctions and mount points are never followed.
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { api, on } from '../lib/api'
   import type { FolderInfo, What } from '../lib/api'
   import { formatBytes } from '../lib/format'
@@ -13,33 +13,62 @@
     what,
     change,
     incomplete = $bindable(false),
+    fresh = false,
   }: {
     what: What
     change: (what: What) => void
     /** "Only some folders" with none chosen yet: not a choice to save. */
     incomplete?: boolean
+    /** A first backup being set up: nothing chosen on the old screen. */
+    fresh?: boolean
   } = $props()
 
-  const PRESET_LABELS: Record<string, string> = {
+  // One rule for the whole screen: ticked goes into the backup. What is
+  // stored stays the other way round (`presets` are the ones left out).
+  const LABELS: Record<string, string> = {
     // i18n-keys
-    'node-modules': 'Node.js packages (node_modules)',
-    'rust-target': 'Rust build folders (target, next to Cargo.toml)',
-    'maven-target': 'Maven build folders (target, next to pom.xml)',
-    'python-venv': 'Python environments (.venv)',
-    'browser-caches': 'Browser caches (Chrome, Edge, Firefox)',
+    'node-modules': 'Node.js packages',
+    'rust-target': 'Rust build folders',
+    'maven-target': 'Maven build folders',
+    'python-venv': 'Python environments',
+    'browser-caches': 'Browser caches',
+    steam: 'Steam libraries',
+    downloads: 'The Downloads folder',
     'app-caches': 'App caches (AppData)',
     containers: 'Docker data',
-    'wsl-disks': 'WSL disks (ext4.vhdx)',
-    steam: 'Steam libraries',
-    'vm-images': 'Virtual machine disks (.vhdx, .vdi, .vmdk)',
-    downloads: 'The Downloads folder',
+    'wsl-disks': 'WSL disks',
+    'vm-images': 'Virtual machine disks',
   }
+  const HINTS: Record<string, string> = {
+    // i18n-keys
+    'node-modules': 'node_modules',
+    'rust-target': 'target, next to Cargo.toml',
+    'maven-target': 'target, next to pom.xml',
+    'python-venv': '.venv and venv',
+    'browser-caches': 'Chrome, Edge, Brave, Firefox',
+    'app-caches': 'Apps from the Microsoft Store may keep settings and files here',
+    containers: 'Images, containers and the data in their volumes',
+    'wsl-disks': 'ext4.vhdx: everything inside your Linux systems',
+    'vm-images': '.vhdx, .vhd, .vdi, .vmdk and .qcow2, wherever they are',
+  }
+  const GROUPS = [
+    {
+      title: 'Things you can get again',
+      about: 'Usually worth leaving out: programs download or build them again.',
+      ids: ['node-modules', 'rust-target', 'maven-target', 'python-venv', 'browser-caches', 'steam'],
+    },
+    {
+      title: 'Large folders',
+      about: 'They may hold things you cannot get again. Look before leaving them out.',
+      ids: ['downloads', 'app-caches', 'containers', 'wsl-disks', 'vm-images'],
+    },
+  ]
 
   let browsing = $state(false)
   let sizes = $state<Record<string, number> | null>(null)
   let top = $state<FolderInfo[]>([])
   /** The suggestions this build of the engine knows, in its order. */
-  let known = $state<string[]>([])
+  let known = $state<string[]>(Object.keys(LABELS))
   let patternText = $state('')
   // Follows the saved patterns; edits are saved when the field loses focus.
   $effect.pre(() => {
@@ -59,13 +88,13 @@
     void on.sizes((s) => (sizes = s)).then((u) => (stop = u))
     void api.countSizes()
     void api.folders('').then((list) => (top = list), () => {})
-    void api.presets().then((list) => (known = list.filter((id) => id in PRESET_LABELS)), () => {})
+    void api.presets().then((list) => (known = list.filter((id) => id in LABELS)), () => {})
     return () => stop?.()
   })
 
   const update = (patch: Partial<What>) => change({ ...what, ...patch })
   /** Paths as Windows shows them. */
-  const shown = (paths: string[]) => paths.map((p) => p.replaceAll('/', '\\')).join(', ')
+  const windowsPaths = (paths: string[]) => paths.map((p) => p.replaceAll('/', '\\')).join(', ')
 
   function toggleIn(list: string[], path: string, on: boolean): string[] {
     const rest = list.filter((p) => p !== path && !p.startsWith(path + '/'))
@@ -87,7 +116,45 @@
   }
 
   const presetSize = (id: string) => (sizes ? formatBytes(sizes[id] ?? 0) : t('counting…'))
+
+  const isOff = (id: string) => what.presets.includes(id)
+  // Every WSL disk is also a virtual machine disk (.vhdx): leaving those out
+  // leaves it out too, whatever its own tick. Docker keeps most of its data
+  // in such disks, but not all.
+  const underDisks = (id: string) => id === 'wsl-disks' && isOff('vm-images')
+  const isOut = (id: string) => isOff(id) || underDisks(id)
+  const dockerDisksOut = $derived(isOff('vm-images') && !isOff('containers'))
+  const covered = (f: FolderInfo) => {
+    const id = f.presets.find(isOut)
+    return id && id in LABELS ? t(LABELS[id]) : null
+  }
+
+  // Suggestions this computer has nothing for stay folded.
+  let showEmpty = $state(false)
+  const isEmpty = (id: string) =>
+    !!sizes && !sizes[id] && !(id === 'vm-images' && (sizes['wsl-disks'] || sizes.containers))
+  const emptyCount = $derived(known.filter(isEmpty).length)
+  const shown = (ids: string[]) => ids.filter((id) => known.includes(id) && (showEmpty || !isEmpty(id)))
+
+  const outIds = $derived(known.filter((id) => isOut(id) && !isEmpty(id)))
+  // Docker's disks are counted under Docker: no total when only they are out.
+  const outSize = $derived(sizes && !(dockerDisksOut && sizes.containers) ? outIds.reduce((sum, id) => sum + (sizes![id] ?? 0), 0) : null)
+
+  // Until 1.0.0 a tick on a suggestion meant the opposite: say so once.
+  const SEEN = 'ticks-mean-saved'
+  let changed = $state(untrack(() => !fresh && what.presets.length > 0 && !localStorage.getItem(SEEN)))
+  onMount(() => {
+    if (!changed) localStorage.setItem(SEEN, '1')
+  })
+  function gotIt() {
+    localStorage.setItem(SEEN, '1')
+    changed = false
+  }
 </script>
+
+{#snippet state(kept: boolean)}
+  <span class="state small" class:kept aria-hidden="true">{kept ? t('In the backup') : t('Left out')}</span>
+{/snippet}
 
 <div class="stack">
   <div class="stack tight" role="radiogroup" aria-label={t('What to save')}>
@@ -95,31 +162,48 @@
     <label class="option"><input type="radio" checked={only} onchange={() => setMode(true)} /> {t('Only some folders')}</label>
   </div>
 
-  {#if only}
-    <p class="small muted">
-      {what.only.length === 0
-        ? t('Choose at least one folder. Until you do, the whole user folder is saved.')
-        : t('Saving: {list}', { list: shown(what.only) })}
-    </p>
-  {:else}
-    <p class="small muted">
-      {what.leave_out.length === 0 ? t('Nothing left out.') : t('Left out: {list}', { list: shown(what.leave_out) })}
-    </p>
+  {#if changed}
+    <div class="banner info" role="status">
+      <span>{t('This screen changed: a tick now always means “goes into the backup”. Your choices are the same.')}</span>
+      <button class="btn" onclick={gotIt}>{t('Got it')}</button>
+    </div>
   {/if}
+
+  <p class="small muted">{t('Ticked goes into the backup. Unticked stays out.')}</p>
+
+  <dl class="summary small">
+    {#if only}
+      <dt>{t('In the backup')}</dt>
+      <dd>{what.only.length === 0 ? t('Choose at least one folder. Until you do, the whole user folder is saved.') : windowsPaths(what.only)}</dd>
+    {/if}
+    <dt>{t('Left out')}</dt>
+    <dd>
+      {#if !only && what.leave_out.length > 0}<div>{windowsPaths(what.leave_out)}</div>{/if}
+      {#if outIds.length > 0}
+        <div>
+          {outIds.map((id) => t(LABELS[id])).join(', ')}
+          {#if outSize !== null}<strong>· {formatBytes(outSize)}</strong>{/if}
+        </div>
+      {/if}
+      {#if what.patterns.length > 0}<div>{what.patterns.join(', ')}</div>{/if}
+      {#if (only || what.leave_out.length === 0) && outIds.length === 0 && what.patterns.length === 0}{t('Nothing you chose.')}{/if}
+    </dd>
+  </dl>
 
   {#if browsing}
     {#if only}
-      <Tree mode="only" chosen={what.only} toggle={(p, on) => update({ only: toggleIn(what.only, p, on) })} close={() => (browsing = false)} />
+      <Tree mode="only" chosen={what.only} {covered} toggle={(p, on) => update({ only: toggleIn(what.only, p, on) })} close={() => (browsing = false)} />
     {:else}
       <Tree
         mode="leave-out"
         chosen={what.leave_out}
+        {covered}
         toggle={(p, on) => update({ leave_out: toggleIn(what.leave_out, p, on) })}
         close={() => (browsing = false)}
       />
     {/if}
   {:else}
-    <div><button class="btn" onclick={() => (browsing = true)}>{only ? t('Choose folders…') : t('Leave out…')}</button></div>
+    <div><button class="btn" onclick={() => (browsing = true)}>{t('Choose folders…')}</button></div>
   {/if}
 
   {#each cloud as f (f.name)}
@@ -129,20 +213,42 @@
     </div>
   {/each}
 
-  <fieldset class="stack tight">
-    <legend>{t('Suggestions to leave out')}</legend>
-    {#each known as id (id)}
-      <label class="check">
-        <input
-          type="checkbox"
-          checked={what.presets.includes(id)}
-          onchange={(e) => update({ presets: toggleIn(what.presets, id, e.currentTarget.checked) })}
-        />
-        <span class="grow">{t(PRESET_LABELS[id])}</span>
-        <span class="small muted">{presetSize(id)}</span>
-      </label>
-    {/each}
-  </fieldset>
+  {#each GROUPS as group (group.title)}
+    {#if shown(group.ids).length > 0}
+      <fieldset>
+        <legend>{t(group.title)}</legend>
+        <p class="small muted about">{t(group.about)}</p>
+        {#each shown(group.ids) as id (id)}
+          <label class="check item">
+            <input
+              type="checkbox"
+              checked={!isOut(id)}
+              disabled={underDisks(id)}
+              onchange={(e) => update({ presets: toggleIn(what.presets, id, !e.currentTarget.checked) })}
+            />
+            <span class="grow">
+              {t(LABELS[id])}
+              {#if HINTS[id]}<span class="hint small muted">{t(HINTS[id])}</span>{/if}
+              {#if underDisks(id)}
+                <span class="hint small muted">{t('left out below, under “{name}”', { name: t(LABELS['vm-images']) })}</span>
+              {:else if id === 'containers' && dockerDisksOut}
+                <span class="hint small muted">{t('Its virtual disks, with most of the data, are left out under “{name}”', { name: t(LABELS['vm-images']) })}</span>
+              {/if}
+            </span>
+            <span class="small muted size">{presetSize(id)}</span>
+            {@render state(!isOut(id))}
+          </label>
+        {/each}
+      </fieldset>
+    {/if}
+  {/each}
+  {#if emptyCount > 0}
+    <div>
+      <button class="link small" aria-expanded={showEmpty} onclick={() => (showEmpty = !showEmpty)}>
+        {showEmpty ? t('Show fewer') : t('Show {n} more, empty on this computer', { n: emptyCount })}
+      </button>
+    </div>
+  {/if}
 
   <details>
     <summary class="small">{t('Leave out by pattern')}</summary>
@@ -195,6 +301,59 @@
 
   .grow {
     flex: 1;
+    min-width: 0;
+  }
+
+  .about {
+    margin: 0 0 4px;
+  }
+
+  .item {
+    padding: 8px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .hint {
+    display: block;
+  }
+
+  .size {
+    white-space: nowrap;
+  }
+
+  .state {
+    min-width: 96px;
+    padding: 2px 8px;
+    text-align: center;
+    white-space: nowrap;
+    color: var(--muted);
+    background: var(--surface-2);
+    border-radius: var(--radius-sm);
+  }
+
+  .state.kept {
+    color: var(--ok);
+    background: var(--ok-soft);
+  }
+
+  .summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 14px;
+    margin: 0;
+    padding: 12px 14px;
+    background: var(--surface-2);
+    border-radius: var(--radius-sm);
+  }
+
+  .summary dt {
+    font-weight: 600;
+  }
+
+  .summary dd {
+    margin: 0;
+    color: var(--muted);
+    overflow-wrap: anywhere;
   }
 
   textarea {

@@ -278,7 +278,7 @@
     </div>
   {:else if step === 'what'}
     <h1>{t('What to save')}</h1>
-    <What_ {what} change={(w) => (what = w)} bind:incomplete={whatIncomplete} />
+    <What_ {what} fresh change={(w) => (what = w)} bind:incomplete={whatIncomplete} />
     <div class="row between">
       <button class="btn" onclick={() => (step = kind === 'drive' ? 'choose' : 'folder')}>{t('Back')}</button>
       <button class="btn primary" onclick={() => (step = 'password')} disabled={whatIncomplete}>{t('Continue')}</button>
