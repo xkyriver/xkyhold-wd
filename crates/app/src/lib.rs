@@ -378,6 +378,29 @@ pub fn inside_home(home: &Path, path: &Path) -> Result<Vec<u8>> {
     Ok(parts.join("/").into_bytes())
 }
 
+/// `path` (relative to the user folder) with its names as the disk has them:
+/// Windows ignores case, the engine does not when it looks for a chosen item.
+/// What is not there stays as written.
+fn as_on_disk(home: &Path, path: Vec<u8>) -> Vec<u8> {
+    let Ok(text) = String::from_utf8(path.clone()) else {
+        return path;
+    };
+    let mut names: Vec<String> = Vec::new();
+    for name in text.split('/') {
+        let dir = home.join(names.join("/"));
+        let there: Vec<String> = std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .collect();
+        let same = |n: &&String| n.to_lowercase() == name.to_lowercase();
+        let found = there.iter().find(|n| *n == name);
+        let found = found.or_else(|| there.iter().find(same));
+        names.push(found.map_or(name, |n| n.as_str()).to_owned());
+    }
+    names.join("/").into_bytes()
+}
+
 /// The exclusion rules for `what`, with the repository itself left out
 /// when it is a folder inside the user folder. With only some folders
 /// chosen, one that was left out before is saved: the choice made later wins.
@@ -576,7 +599,7 @@ pub fn run_backup(
         Some(
             what.only
                 .iter()
-                .map(|p| inside_home(&home, Path::new(p)))
+                .map(|p| inside_home(&home, Path::new(p)).map(|p| as_on_disk(&home, p)))
                 .collect::<Result<Vec<_>>>()?,
         )
     };
@@ -855,6 +878,18 @@ mod tests {
         what.leave_out = list(&["Vídeos", "FOTOS/Férias"]);
         what.only = list(&["VÍDEOS", "Fotos"]);
         assert_eq!(paths(&what), ["FOTOS/Férias"]);
+    }
+
+    #[test]
+    fn chosen_items_are_found_whatever_their_case() {
+        let home = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(home.path().join("Vídeos/Férias")).unwrap();
+        let found =
+            |p: &str| String::from_utf8(as_on_disk(home.path(), p.as_bytes().to_vec())).unwrap();
+        assert_eq!(found("Vídeos/Férias"), "Vídeos/Férias");
+        assert_eq!(found("VÍDEOS/férias"), "Vídeos/Férias");
+        assert_eq!(found("vídeos/Not there/x"), "Vídeos/Not there/x");
+        assert_eq!(found(""), "");
     }
 
     #[test]

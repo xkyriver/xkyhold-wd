@@ -4,6 +4,7 @@
 
 - With "Only some folders", a chosen folder that had been left out of the
   whole user folder before was not saved, without a word. It is saved now.
+  So is one whose name changed only between capital and small letters.
 - "What to save" no longer says "In the backup" for suggestions that the
   folders leave out, and shows what is left out inside a chosen folder.
 
