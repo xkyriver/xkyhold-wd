@@ -124,8 +124,9 @@
   const underDisks = (id: string) => id === 'wsl-disks' && isOff('vm-images')
   const isOut = (id: string) => isOff(id) || underDisks(id)
 
-  // With only some folders chosen, a suggestion in a fixed place that is not
-  // among them is not saved, whatever its tick. The others can be anywhere.
+  // Suggestions in a fixed place (`PRESETS` in the engine) are also left out
+  // when the folders leave their place out, whatever their tick. The others
+  // can be anywhere.
   const PLACES: Record<string, string[]> = {
     'browser-caches': [
       'AppData/Local/Google/Chrome',
@@ -139,11 +140,27 @@
     'wsl-disks': ['AppData/Local/Packages', 'AppData/Local/wsl'],
   }
   const inside = (path: string, folder: string) => `${path}/`.toLowerCase().startsWith(`${folder}/`.toLowerCase())
+  // With only some folders chosen, the folders left out before still count
+  // inside a chosen one (`exclusions` in crates/app).
+  const leftOut = $derived(
+    what.only.length > 0
+      ? what.leave_out.filter((out) => what.only.some((f) => inside(out, f)) && !what.only.some((f) => inside(f, out)))
+      : what.leave_out,
+  )
+  // Ticking a folder saves all of it. Its own entry stays, for when the
+  // whole user folder is chosen again.
+  const chooseOnly = (path: string, on: boolean) =>
+    update({
+      only: toggleIn(what.only, path, on),
+      leave_out: on ? what.leave_out.filter((out) => inside(path, out) || !inside(out, path)) : what.leave_out,
+    })
   const notChosen = (id: string) =>
     what.only.length > 0 &&
     id in PLACES &&
     !PLACES[id].some((place) => what.only.some((folder) => inside(place, folder) || inside(folder, place)))
-  const isKept = (id: string) => !isOut(id) && !notChosen(id)
+  const outByFolders = (id: string) =>
+    notChosen(id) || (id in PLACES && PLACES[id].every((place) => leftOut.some((folder) => inside(place, folder))))
+  const isKept = (id: string) => !isOut(id) && !outByFolders(id)
   const dockerDisksOut = $derived(isOff('vm-images') && !isOff('containers'))
   const covered = (f: FolderInfo) => {
     const id = f.presets.find(isOut)
@@ -200,7 +217,7 @@
     {/if}
     <dt>{t('Left out')}</dt>
     <dd>
-      {#if !only && what.leave_out.length > 0}<div>{windowsPaths(what.leave_out)}</div>{/if}
+      {#if leftOut.length > 0}<div>{windowsPaths(leftOut)}</div>{/if}
       {#if outIds.length > 0}
         <div>
           {outIds.map((id) => t(LABELS[id])).join(', ')}
@@ -208,13 +225,13 @@
         </div>
       {/if}
       {#if what.patterns.length > 0}<div>{what.patterns.join(', ')}</div>{/if}
-      {#if (only || what.leave_out.length === 0) && outIds.length === 0 && what.patterns.length === 0}{t('Nothing you chose.')}{/if}
+      {#if leftOut.length === 0 && outIds.length === 0 && what.patterns.length === 0}{t('Nothing you chose.')}{/if}
     </dd>
   </dl>
 
   {#if browsing}
     {#if only}
-      <Tree mode="only" chosen={what.only} {covered} toggle={(p, on) => update({ only: toggleIn(what.only, p, on) })} close={() => (browsing = false)} />
+      <Tree mode="only" chosen={what.only} {covered} toggle={chooseOnly} close={() => (browsing = false)} />
     {:else}
       <Tree
         mode="leave-out"
@@ -249,7 +266,7 @@
             <input
               type="checkbox"
               checked={isKept(id)}
-              disabled={underDisks(id) || (notChosen(id) && !isOff(id))}
+              disabled={underDisks(id) || (outByFolders(id) && !isOff(id))}
               onchange={(e) => update({ presets: toggleIn(what.presets, id, !e.currentTarget.checked) })}
             />
             <span class="grow">
@@ -257,8 +274,8 @@
               {#if HINTS[id]}<span class="hint small muted">{t(HINTS[id])}</span>{/if}
               {#if underDisks(id)}
                 <span class="hint small muted">{t('left out below, under “{name}”', { name: t(LABELS['vm-images']) })}</span>
-              {:else if notChosen(id) && !isOff(id)}
-                <span class="hint small muted">{t('not in the folders you chose')}</span>
+              {:else if outByFolders(id) && !isOff(id)}
+                <span class="hint small muted">{notChosen(id) ? t('not in the folders you chose') : t('left out above, with its folder')}</span>
               {:else if id === 'containers' && dockerDisksOut}
                 <span class="hint small muted">{t('Its virtual disks, with most of the data, are left out under “{name}”', { name: t(LABELS['vm-images']) })}</span>
               {/if}

@@ -379,7 +379,8 @@ pub fn inside_home(home: &Path, path: &Path) -> Result<Vec<u8>> {
 }
 
 /// The exclusion rules for `what`, with the repository itself left out
-/// when it is a folder inside the user folder.
+/// when it is a folder inside the user folder. With only some folders
+/// chosen, one that was left out before is saved: the choice made later wins.
 pub fn exclusions(home: &Path, what: &What, repo_path: Option<&Path>) -> Result<Exclusions> {
     let rel = |paths: &[String]| {
         paths
@@ -392,9 +393,21 @@ pub fn exclusions(home: &Path, what: &What, repo_path: Option<&Path>) -> Result<
             return Err(Error::Usage(format!("unknown preset \"{id}\"")));
         }
     }
+    // Windows names ignore case.
+    let fold = |path: &[u8]| String::from_utf8_lossy(path).to_lowercase();
+    let only: Vec<String> = rel(&what.only)?.iter().map(|p| fold(p)).collect();
+    let mut paths = rel(&what.leave_out)?;
+    paths.retain(|out| {
+        let out = fold(out);
+        let holds_chosen = only.iter().any(|o| {
+            o.strip_prefix(&out)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        });
+        !holds_chosen
+    });
     Ok(Exclusions {
         presets: what.presets.clone(),
-        paths: rel(&what.leave_out)?,
+        paths,
         patterns: what.patterns.clone(),
         cross_mounts: Vec::new(),
         repository: repo_path.and_then(|p| inside_home(home, p).ok()),
@@ -811,6 +824,37 @@ mod tests {
         assert!(inside_home(home, Path::new(r"C:\Windows")).is_err());
         assert!(inside_home(home, Path::new(r"C:\Users\anabel")).is_err());
         assert!(inside_home(home, Path::new(r"a\..\..\bob")).is_err());
+    }
+
+    #[test]
+    fn a_chosen_folder_is_saved_even_if_it_was_left_out_before() {
+        let home = tempfile::tempdir().unwrap();
+        let list = |items: &[&str]| items.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let left_out = list(&["Videos", "Dropbox", "Documents/Old", "Docs"]);
+        let mut what = What {
+            leave_out: left_out.clone(),
+            ..Default::default()
+        };
+        let paths = |what: &What| {
+            let ex = exclusions(home.path(), what, None).unwrap();
+            list(
+                &ex.paths
+                    .iter()
+                    .map(|p| std::str::from_utf8(p).unwrap())
+                    .collect::<Vec<_>>(),
+            )
+        };
+        assert_eq!(paths(&what), left_out);
+        // Chosen itself, or something inside it: the choice wins. A part of
+        // a chosen folder stays out, and a similar name is another folder.
+        what.only = list(&["Videos", "Dropbox/Shared", "Documents"]);
+        assert_eq!(paths(&what), ["Documents/Old", "Docs"]);
+        // Windows names ignore case.
+        what.only = list(&["VIDEOS", "dropbox/Shared", "DOCUMENTS"]);
+        assert_eq!(paths(&what), ["Documents/Old", "Docs"]);
+        what.leave_out = list(&["Vídeos", "FOTOS/Férias"]);
+        what.only = list(&["VÍDEOS", "Fotos"]);
+        assert_eq!(paths(&what), ["FOTOS/Férias"]);
     }
 
     #[test]

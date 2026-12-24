@@ -319,6 +319,7 @@ export const ptPT: Record<string, string> = {
   '.vhdx, .vhd, .vdi, .vmdk and .qcow2, wherever they are': '.vhdx, .vhd, .vdi, .vmdk e .qcow2, onde quer que estejam',
   'Its virtual disks, with most of the data, are left out under “{name}”': 'Os discos virtuais do Docker, com a maior parte dos dados, ficam de fora em «{name}»',
   'not in the folders you chose': 'fora das pastas que escolheste',
+  'left out above, with its folder': 'de fora, em cima, com a pasta onde está',
   'Only what is inside the folders you chose is saved. The sizes below are for your whole user folder.':
     'Só é guardado o que está dentro das pastas que escolheste. Os tamanhos em baixo são da pasta de utilizador inteira.',
 }
