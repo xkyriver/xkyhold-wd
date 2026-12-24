@@ -318,4 +318,7 @@ export const ptPT: Record<string, string> = {
   'ext4.vhdx: everything inside your Linux systems': 'ext4.vhdx: tudo o que está dentro dos teus sistemas Linux',
   '.vhdx, .vhd, .vdi, .vmdk and .qcow2, wherever they are': '.vhdx, .vhd, .vdi, .vmdk e .qcow2, onde quer que estejam',
   'Its virtual disks, with most of the data, are left out under “{name}”': 'Os discos virtuais do Docker, com a maior parte dos dados, ficam de fora em «{name}»',
+  'not in the folders you chose': 'fora das pastas que escolheste',
+  'Only what is inside the folders you chose is saved. The sizes below are for your whole user folder.':
+    'Só é guardado o que está dentro das pastas que escolheste. Os tamanhos em baixo são da pasta de utilizador inteira.',
 }

@@ -123,6 +123,27 @@
   // in such disks, but not all.
   const underDisks = (id: string) => id === 'wsl-disks' && isOff('vm-images')
   const isOut = (id: string) => isOff(id) || underDisks(id)
+
+  // With only some folders chosen, a suggestion in a fixed place that is not
+  // among them is not saved, whatever its tick. The others can be anywhere.
+  const PLACES: Record<string, string[]> = {
+    'browser-caches': [
+      'AppData/Local/Google/Chrome',
+      'AppData/Local/Microsoft/Edge',
+      'AppData/Local/BraveSoftware/Brave-Browser',
+      'AppData/Local/Mozilla/Firefox',
+    ],
+    downloads: ['Downloads'],
+    'app-caches': ['AppData/Local/Packages', 'AppData/Local/Microsoft/Windows/INetCache'],
+    containers: ['AppData/Local/Docker'],
+    'wsl-disks': ['AppData/Local/Packages', 'AppData/Local/wsl'],
+  }
+  const inside = (path: string, folder: string) => `${path}/`.toLowerCase().startsWith(`${folder}/`.toLowerCase())
+  const notChosen = (id: string) =>
+    what.only.length > 0 &&
+    id in PLACES &&
+    !PLACES[id].some((place) => what.only.some((folder) => inside(place, folder) || inside(folder, place)))
+  const isKept = (id: string) => !isOut(id) && !notChosen(id)
   const dockerDisksOut = $derived(isOff('vm-images') && !isOff('containers'))
   const covered = (f: FolderInfo) => {
     const id = f.presets.find(isOut)
@@ -138,7 +159,8 @@
 
   const outIds = $derived(known.filter((id) => isOut(id) && !isEmpty(id)))
   // Docker's disks are counted under Docker: no total when only they are out.
-  const outSize = $derived(sizes && !(dockerDisksOut && sizes.containers) ? outIds.reduce((sum, id) => sum + (sizes![id] ?? 0), 0) : null)
+  // Sizes are of the whole user folder: no total when only part is saved.
+  const outSize = $derived(sizes && what.only.length === 0 && !(dockerDisksOut && sizes.containers) ? outIds.reduce((sum, id) => sum + (sizes![id] ?? 0), 0) : null)
 
   // Until 1.0.0 a tick on a suggestion meant the opposite: say so once.
   const SEEN = 'ticks-mean-saved'
@@ -213,6 +235,10 @@
     </div>
   {/each}
 
+  {#if what.only.length > 0}
+    <p class="small muted">{t('Only what is inside the folders you chose is saved. The sizes below are for your whole user folder.')}</p>
+  {/if}
+
   {#each GROUPS as group (group.title)}
     {#if shown(group.ids).length > 0}
       <fieldset>
@@ -222,8 +248,8 @@
           <label class="check item">
             <input
               type="checkbox"
-              checked={!isOut(id)}
-              disabled={underDisks(id)}
+              checked={isKept(id)}
+              disabled={underDisks(id) || (notChosen(id) && !isOff(id))}
               onchange={(e) => update({ presets: toggleIn(what.presets, id, !e.currentTarget.checked) })}
             />
             <span class="grow">
@@ -231,12 +257,14 @@
               {#if HINTS[id]}<span class="hint small muted">{t(HINTS[id])}</span>{/if}
               {#if underDisks(id)}
                 <span class="hint small muted">{t('left out below, under “{name}”', { name: t(LABELS['vm-images']) })}</span>
+              {:else if notChosen(id) && !isOff(id)}
+                <span class="hint small muted">{t('not in the folders you chose')}</span>
               {:else if id === 'containers' && dockerDisksOut}
                 <span class="hint small muted">{t('Its virtual disks, with most of the data, are left out under “{name}”', { name: t(LABELS['vm-images']) })}</span>
               {/if}
             </span>
             <span class="small muted size">{presetSize(id)}</span>
-            {@render state(!isOut(id))}
+            {@render state(isKept(id))}
           </label>
         {/each}
       </fieldset>
