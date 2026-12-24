@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2 — unreleased
+
+- With "Only some folders", a chosen folder that had been left out of the
+  whole user folder before was not saved, without a word. It is saved now.
+- "What to save" no longer says "In the backup" for suggestions that the
+  folders leave out, and shows what is left out inside a chosen folder.
+
 ## 1.0.1 — 2026-12-24
 
 - When a check finds damaged or missing data, the next backup now really
