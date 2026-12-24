@@ -330,7 +330,7 @@ Melhorias pendentes vistas na Fase 7 (21/11/2026), sem data:
 - **Restaurar, lista longa:** o botão "Restaurar N" só aparece no fim da lista (com a pasta de utilizador inteira, são dezenas de linhas). Proposta: barra de ações fixa no fundo do cartão, com "Voltar", o destino em resumo e "Restaurar N", sempre visível. Sugestão do proprietário; o lx tem o mesmo ecrã.
 - **Junctions de sistema do perfil** ("Application Data", "Cookies", "My Documents"…): numa restauração para pasta nova noutro utilizador são recriadas a apontar para o perfil original (inofensivo: sem acesso e nunca seguidas). Ver se convém deixá-las de fora nesse caso.
 
-### Versão 1.0.1 (24/12/2026, preparada, por publicar)
+### Versão 1.0.1 (24/12/2026, publicada)
 
 - **Ecrã "O que guardar"**, trazido do lx (`4809fb0`): um visto quer dizer sempre "vai para a cópia"; as definições guardadas não mudam (`presets` continua a ser o que fica de fora). Resumo do que fica de fora, dois grupos, sugestões vazias recolhidas, aviso único e a lista de pastas com as que uma sugestão deixa de fora (`scan.rs`, com testes).
 - **Diferenças do Windows:** Transferências, Docker, WSL e discos virtuais estão em "Pastas grandes", e também as caches das apps, porque `Packages\*\LocalCache` pode ter definições e ficheiros das apps da Microsoft Store. "Discos de máquinas virtuais" (`**/*.vhdx`) já deixava de fora os discos do WSL e do Docker, mesmo sem essas sugestões: o ecrã agora mostra-o.
@@ -338,7 +338,7 @@ Melhorias pendentes vistas na Fase 7 (21/11/2026), sem data:
 - **Repetido com o motor `de034bd`** (instalador final feito em `0994f97`): 20 testes na VM e a mesma instalação por cima da 1.0.0, com o mesmo resultado. Visto também o assistente numa pasta local, sem aviso para quem começa agora, e "só algumas pastas": "Continuar" desligado sem nenhuma escolhida, e a cópia só com as escolhidas.
 - **Corrigido:** com "só algumas pastas", uma sugestão fora das escolhidas dizia "Na cópia" sem ser guardada; agora fica sem visto, com a razão ao lado. O lx tem o mesmo ecrã, por corrigir.
 - **Por ver:** o Drive com o build de produção da 1.0.1, e um pack apagado no Drive com a app aberta (só visto nos testes do engine).
-- Notas da release em `docs/releases/1.0.1.md`. Faltam o "sim" do proprietário, a data no `CHANGELOG.md`, o push, a etiqueta e a release.
+- **Publicada a 24/12/2026** com o "Sim, publica 1.0.1" do proprietário: <https://github.com/xkyriver/xkyhold-wd/releases/tag/v1.0.1> (etiqueta assinada `v1.0.1` em `9368aaa`; instalador feito em `0994f97`, 3 837 909 bytes, e `SHA256SUMS`; descarregado e conferido). Notas em `docs/releases/1.0.1.md`.
 
 ## 8. Questões em aberto
 
