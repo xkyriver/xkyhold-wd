@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.1 — unreleased
+## 1.0.1 — 2026-12-24
 
 - When a check finds damaged or missing data, the next backup now really
   sends it again. Before, it could say all went well and still miss it.
