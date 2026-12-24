@@ -75,7 +75,9 @@
     patternText = what.patterns.join('\n')
   })
 
-  let choosingOnly = $state(false)
+  // Stays on when the last chosen folder is taken off: ask for another, not
+  // quietly go back to the whole user folder.
+  let choosingOnly = $state(untrack(() => what.only.length > 0))
   const only = $derived(what.only.length > 0 || choosingOnly)
   $effect(() => {
     incomplete = only && what.only.length === 0
