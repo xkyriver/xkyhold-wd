@@ -345,8 +345,16 @@ Melhorias pendentes vistas na Fase 7 (21/11/2026), sem data:
 - **Pasta escolhida que não era guardada, sem aviso** (a 1.0.0 e a 1.0.1 têm a falha; encontrada no lx, `0840326`): com "Só algumas pastas", uma pasta que antes tinha sido deixada de fora da pasta inteira continuava em `leave_out`. Agora a escolha ganha (`exclusions`, com teste, sem distinguir maiúsculas); o que está de fora dentro de uma pasta escolhida continua de fora e aparece no resumo, e voltar a marcar a pasta guarda-a toda. As sugestões com lugar fixo já não dizem "Na cópia" quando as pastas as deixam de fora.
 - **Encontrado no teste da atualização:** o engine procura as pastas escolhidas pelo nome exato, por isso uma pasta que só mudou de maiúsculas também não era guardada, sem aviso. O wd passa ao engine o nome como está no disco (`as_on_disk`, com teste).
 - **Visto na VM:** com as mesmas definições, a 1.0.1 não guardou a pasta e a 1.0.2 instalada por cima guardou-a, as duas pelo Agendador; definições, chave e tarefa iguais; `check --full` sem problemas. O ecrã novo pela janela, em inglês, com a cópia a condizer. 23 testes.
-- **Por decidir:** uma pasta escolhida que já não existe (apagada ou com outro nome) é ignorada sem aviso; vale também para o lx.
+- Uma pasta escolhida que já não existe (apagada ou com outro nome) ainda era ignorada sem aviso: corrigido a seguir, por publicar.
 - **Publicada a 24/12/2026** com o "Sim, publica" do proprietário: <https://github.com/xkyriver/xkyhold-wd/releases/tag/v1.0.2> (etiqueta assinada `v1.0.2` em `33cb9b1`; instalador feito em `74af7bb`, 3 835 715 bytes, e `SHA256SUMS`; descarregado e conferido). Notas em `docs/releases/1.0.2.md`.
+
+### Pastas escolhidas em falta (24/12/2026, por publicar)
+
+- Como no lx (`0d6519d`): `missing_chosen` encontra, antes da cópia, as pastas escolhidas que não existem. As que existem são guardadas; as que faltam ficam em `last_backup.missing` e são ditas no Início, em "O que guardar" (com "Tirar da lista"), no resultado, na notificação da cópia automática (no máximo uma vez por dia, como os outros problemas) e na linha de comandos. Enquanto faltarem, as cópias antigas não são removidas. Se não existir nenhuma, não se faz cópia (`NO_CHOSEN`, `no-chosen` na janela). Só na app, sem mexer no engine.
+- **Windows:** maiúsculas diferentes não contam como falta. O engine nunca atravessa ligações: uma junction escolhida é guardada como ligação e não falta; o que se escolhe através dela não é guardado e conta como em falta. Uma pasta do OneDrive só online não falta.
+- "Tirar da lista" na última pasta mudava sozinho para a pasta de utilizador inteira; agora fica em "Só algumas pastas" e pede outra.
+- **Visto na VM** (build de debug, sem instalador; 25 testes): Início, "O que guardar" e o erro sem nenhuma pasta, em inglês e em português; as duas notificações, com `--scheduled` corrido à mão; e uma pasta real do OneDrive só com ficheiros só online, que não faltou e cujos ficheiros ficaram com os mesmos atributos.
+- **Por ver:** o mesmo pelo Agendador e com o instalador. Uma pasta escolhida dentro de outro tipo de ponto de reanálise (que não seja ligação, junction, OneDrive ou deduplicação) não é guardada pelo engine e não é dita em falta.
 
 ## 8. Questões em aberto
 
