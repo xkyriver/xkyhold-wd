@@ -23,6 +23,8 @@ export interface LastBackup {
   skipped: number
   /** In use, online-only or with a bad name (decision D2). */
   not_stored: number
+  /** Chosen folders that were not there, as in `What.only`. */
+  missing?: string[]
 }
 
 export interface Settings {
@@ -158,6 +160,8 @@ export const api = {
   setRemember: (remember: boolean) => invoke<void>('set_remember', { remember }),
   forgetComputer: () => invoke<void>('forget_computer'),
   folders: (path: string) => invoke<FolderInfo[]>('folders', { path }),
+  /** Which of the chosen folders are not there any more. */
+  missingChosen: (only: string[]) => invoke<string[]>('missing_chosen', { only }),
   presets: () => invoke<string[]>('presets'),
   countSizes: () => invoke<void>('count_sizes'),
   openFolder: (path: string) => invoke<void>('open_folder', { path }),

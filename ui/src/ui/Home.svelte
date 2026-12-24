@@ -15,6 +15,9 @@
   }
   const last = $derived(status.settings.last_backup)
   const working = $derived(app.job?.kind === 'backup')
+  // Answered by choosing again: what is no longer chosen is not missing.
+  const missing = $derived((last?.missing ?? []).filter((p) => status.settings.what.only.includes(p)))
+  const trouble = $derived(missing.length > 0)
   const overdue = $derived(!!last && reminder(last.time, status.settings.remind_days).due)
   const where = $derived(
     status.settings.backup?.kind === 'drive'
@@ -27,10 +30,10 @@
   <Unlock />
 {:else}
   <section class="card center stack">
-    <div class="mark" class:ok={!!last && !working && !overdue} class:due={overdue && !working} class:busy={working} aria-hidden="true">
+    <div class="mark" class:ok={!!last && !working && !overdue && !trouble} class:due={(overdue || trouble) && !working} class:busy={working} aria-hidden="true">
       {#if working}
         <span class="spinner"></span>
-      {:else if overdue}
+      {:else if overdue || trouble}
         !
       {:else if last}
         ✓
@@ -61,6 +64,8 @@
         <h1>{t('Opening your backup…')}</h1>
       {:else if last && overdue}
         <h1>{t('Time for a backup')}</h1>
+      {:else if last && trouble}
+        <h1>{t('Your backup needs your attention')}</h1>
       {:else if last}
         <h1>{t('Your files are safe')}</h1>
       {:else}
@@ -96,6 +101,20 @@
     {/if}
   </section>
 
+  {#if missing.length > 0 && !working}
+    <section class="card stack" role="status">
+      <h2>{t('Folders you chose to save are missing')}</h2>
+      <p class="muted">{t('They were not there at the last backup, so they are not in it:')}</p>
+      <ul class="missing small">
+        {#each missing as path (path)}<li>{path.replaceAll('/', '\\')}</li>{/each}
+      </ul>
+      <p class="small muted">
+        {t('If you renamed or moved them, choose them again. If you deleted them, take them off the list. Earlier backups that have them are kept until then.')}
+      </p>
+      <div class="row end"><button class="btn" onclick={() => (app.view = 'settings')}>{t('Choose what to save')}</button></div>
+    </section>
+  {/if}
+
   {#if last?.skipped && !working}
     <p class="small muted">
       {last.skipped === 1
@@ -117,6 +136,14 @@
 {/if}
 
 <style>
+  .missing {
+    max-height: 220px;
+    margin: 0;
+    padding-left: 18px;
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+
   .mark {
     width: 64px;
     height: 64px;

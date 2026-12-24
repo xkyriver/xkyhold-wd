@@ -30,7 +30,7 @@ use xkyhold_core::tree::EntryKind;
 use xkyhold_dest_drive::DriveFolder;
 use xkyhold_wd_app::FolderState;
 use xkyhold_wd_app::scan::{self, Folder};
-use xkyhold_wd_app::{LastBackup, Repo, Settings, Target, What};
+use xkyhold_wd_app::{Repo, Settings, Target, What};
 use zeroize::Zeroizing;
 
 /// An error as the UI sees it: a kind to pick a sentence, and the raw text
@@ -45,6 +45,7 @@ impl From<Error> for UiError {
     fn from(e: Error) -> Self {
         let kind = match &e {
             // Errors from the glue that the UI words differently.
+            Error::Usage(m) if m == xkyhold_wd_app::NO_CHOSEN => "no-chosen",
             Error::Usage(m) if m.starts_with("Credential Manager") => "keyring",
             Error::Usage(m) if m.starts_with("Task Scheduler") => "scheduler",
             Error::Usage(m) if m.contains("Google client") => "no-client",
@@ -310,17 +311,6 @@ impl Secret {
     }
 }
 
-fn last_backup(snap: &Snapshot) -> LastBackup {
-    let st = &snap.stats;
-    LastBackup {
-        time: snap.time.clone(),
-        files: st.files,
-        bytes: st.bytes,
-        skipped: st.skipped,
-        not_stored: xkyhold_wd_app::not_stored(st),
-    }
-}
-
 /// Puts the scheduled task in step with the settings. Without it the app
 /// still works; only reminders and automatic backups with the window closed
 /// are missing.
@@ -340,7 +330,7 @@ fn adopt(state: &AppState, target: Target, session: Session, remember: bool) -> 
     let latest = xkyhold_wd_app::latest_of_this_computer(&session.repo)?;
     Settings::update(|s| {
         if s.repo_id.as_deref() != Some(&session.repo.config.repo_id) {
-            s.last_backup = latest.as_ref().map(last_backup);
+            s.last_backup = latest.as_ref().map(xkyhold_wd_app::last_backup);
             s.last_check = None;
             // Back to a backup this computer made: keep choosing as it did.
             if s.what == What::default()
@@ -563,7 +553,7 @@ async fn backup_now(app: AppHandle, state: State<'_, AppState>) -> Res<()> {
             }
         };
         Settings::update(|s| {
-            s.last_backup = Some(last_backup(&done.snapshot));
+            s.last_backup = Some(done.last_backup());
             Ok(())
         })?;
         if let Some(e) = &done.cleanup_error {
@@ -576,6 +566,7 @@ async fn backup_now(app: AppHandle, state: State<'_, AppState>) -> Res<()> {
             "bad_names": st.bad_names.unwrap_or(0), "special": st.special.unwrap_or(0),
             "issues_file": issues_file,
             "forgotten": done.forgotten, "cleanup_failed": done.cleanup_error.is_some(),
+            "missing": done.missing.len(),
         }))
     })
 }
@@ -1072,6 +1063,18 @@ async fn folders(path: String) -> Res<Vec<FolderInfo>> {
         .collect())
 }
 
+/// The chosen folders that are not there any more.
+#[tauri::command]
+async fn missing_chosen(only: Vec<String>) -> Res<Vec<String>> {
+    blocking(move || {
+        Ok(xkyhold_wd_app::missing_chosen(
+            &xkyhold_wd_app::home()?,
+            &only,
+        )?)
+    })
+    .await
+}
+
 /// The suggested exclusions this build knows, by id.
 #[tauri::command]
 fn presets() -> Vec<&'static str> {
@@ -1154,6 +1157,7 @@ pub fn run() {
             set_remember,
             forget_computer,
             folders,
+            missing_chosen,
             presets,
             count_sizes,
             open_folder,

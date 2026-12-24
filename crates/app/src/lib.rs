@@ -401,6 +401,37 @@ fn as_on_disk(home: &Path, path: Vec<u8>) -> Vec<u8> {
     names.join("/").into_bytes()
 }
 
+/// Said instead of making a backup with nothing in it.
+pub const NO_CHOSEN: &str =
+    "none of the chosen folders is there any more; choose again what to save";
+
+/// The chosen items (`What::only`) that are not there: deleted, moved or
+/// renamed. The case of the names does not matter. One reached through a
+/// link or junction counts too, as the engine never follows them; a chosen
+/// link is itself saved, as a link. OneDrive folders are there even when
+/// online-only: only their attributes are read, which downloads nothing.
+/// One that is there and cannot be read fails the backup instead.
+pub fn missing_chosen(home: &Path, only: &[String]) -> Result<Vec<String>> {
+    use std::io::ErrorKind::{InvalidFilename, NotADirectory, NotFound};
+    let mut missing = Vec::new();
+    for item in only {
+        let rel = as_on_disk(home, inside_home(home, Path::new(item))?);
+        let rel = PathBuf::from(String::from_utf8_lossy(&rel).into_owned());
+        let there = rel
+            .ancestors()
+            .filter(|p| !p.as_os_str().is_empty())
+            .all(|p| match std::fs::symlink_metadata(home.join(p)) {
+                // `is_dir` is false for links and junctions.
+                Ok(meta) => p == rel || meta.is_dir(),
+                Err(e) => !matches!(e.kind(), NotFound | NotADirectory | InvalidFilename),
+            });
+        if !there {
+            missing.push(item.clone());
+        }
+    }
+    Ok(missing)
+}
+
 /// The exclusion rules for `what`, with the repository itself left out
 /// when it is a folder inside the user folder. With only some folders
 /// chosen, one that was left out before is saved: the choice made later wins.
@@ -495,6 +526,32 @@ pub struct BackupDone {
     /// Items not stored (locked, online-only, bad names, and the first
     /// unreadable ones), with why.
     pub issues: Vec<Issue>,
+    /// Chosen items that are not there, so not in this backup.
+    pub missing: Vec<String>,
+}
+
+impl BackupDone {
+    /// What the settings keep of this backup.
+    pub fn last_backup(&self) -> LastBackup {
+        LastBackup {
+            missing: self.missing.clone(),
+            ..last_backup(&self.snapshot)
+        }
+    }
+}
+
+/// What the settings keep of a backup that was already there. Which chosen
+/// items it missed is not written in it.
+pub fn last_backup(snap: &Snapshot) -> LastBackup {
+    let st = &snap.stats;
+    LastBackup {
+        time: snap.time.clone(),
+        files: st.files,
+        bytes: st.bytes,
+        skipped: st.skipped,
+        not_stored: not_stored(st),
+        missing: Vec::new(),
+    }
 }
 
 /// Data the next backup can still bring back is missing.
@@ -578,7 +635,8 @@ fn repair_lost(
 /// Backs up the user folder by `what`, under the repository lock. Before
 /// it, repairs what a failed check found; after it, removes backups older
 /// than `keep_months` (0 keeps everything), but not in a backup that
-/// followed a failed check. `on_phase` hears "repair", "backup" (only after
+/// followed a failed check, nor while a chosen folder is missing: the old
+/// ones may be the only ones that have it. `on_phase` hears "repair", "backup" (only after
 /// a repair) and "cleanup".
 #[allow(clippy::too_many_arguments)]
 pub fn run_backup(
@@ -603,6 +661,13 @@ pub fn run_backup(
                 .collect::<Result<Vec<_>>>()?,
         )
     };
+    let missing = missing_chosen(&home, &what.only)?;
+    if !missing.is_empty() {
+        log(&format!("chosen but not there: {}", missing.join(" | ")));
+        if missing.len() == what.only.len() {
+            return Err(Error::Usage(NO_CHOSEN.into()));
+        }
+    }
     let _here = LocalLock::take()?;
     let device = device();
     // Checks are kept for this computer's own backup only.
@@ -653,7 +718,8 @@ pub fn run_backup(
             log(&format!("the repair could not be recorded: {e}"));
         }
     }
-    let (forgotten, cleanup_error) = if keep_months == 0 || failed.is_some() {
+    let hold = failed.is_some() || !missing.is_empty();
+    let (forgotten, cleanup_error) = if keep_months == 0 || hold {
         (0, None)
     } else {
         on_phase("cleanup");
@@ -668,6 +734,7 @@ pub fn run_backup(
         forgotten,
         cleanup_error,
         issues,
+        missing,
     })
 }
 
@@ -890,6 +957,10 @@ mod tests {
         assert_eq!(found("VÍDEOS/férias"), "Vídeos/Férias");
         assert_eq!(found("vídeos/Not there/x"), "Vídeos/Not there/x");
         assert_eq!(found(""), "");
+        // Nor are they missing.
+        let only = ["VÍDEOS/férias", "Vídeos", "vídeos/Not there"].map(String::from);
+        let missing = missing_chosen(home.path(), &only).unwrap();
+        assert_eq!(missing, ["vídeos/Not there"]);
     }
 
     #[test]

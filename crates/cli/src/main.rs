@@ -20,7 +20,7 @@ use xkyhold_core::time::now_iso;
 use xkyhold_core::tree::{Entry, EntryKind};
 use xkyhold_core::{Error, Result};
 use xkyhold_dest_drive::DriveFolder;
-use xkyhold_wd_app::{LastBackup, Settings, Target, What, human};
+use xkyhold_wd_app::{Settings, Target, What, human};
 use zeroize::Zeroizing;
 
 #[derive(Parser)]
@@ -357,13 +357,7 @@ fn run(cli: &Cli) -> Result<()> {
             if configured {
                 // Read again: the backup may have changed the settings.
                 Settings::update(|settings| {
-                    settings.last_backup = Some(LastBackup {
-                        time: snap.time.clone(),
-                        files: s.files,
-                        bytes: s.bytes,
-                        skipped: s.skipped,
-                        not_stored: xkyhold_wd_app::not_stored(s),
-                    });
+                    settings.last_backup = Some(done.last_backup());
                     Ok(())
                 })?;
             }
@@ -375,6 +369,9 @@ fn run(cli: &Cli) -> Result<()> {
                 human(s.bytes),
                 human(done.uploaded)
             );
+            for path in &done.missing {
+                println!("  not there, so not saved: {path}");
+            }
             for (count, what) in [
                 (s.skipped, "could not be read and were skipped"),
                 (

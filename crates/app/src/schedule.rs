@@ -18,7 +18,7 @@ use std::process::Command;
 use xkyhold_core::time::{iso, now_ms, parse_iso};
 use xkyhold_core::{Error, Result};
 
-use crate::{BackupDone, LastBackup, Settings, human, not_stored};
+use crate::{BackupDone, Settings, human, not_stored};
 
 /// The task's names for the user `user`: in its own folder, and at the top
 /// level when Windows does not let this user make or use the folder. Task
@@ -241,6 +241,12 @@ fn problem_text(e: &Error, pt: bool) -> &'static str {
         (Error::Usage(m), true) if m == NEEDS_KEY => {
             "O XkyHold-wd precisa de guardar a chave da cópia neste computador. Nas Definições, assinala «Abrir esta cópia neste computador sem a palavra-passe»."
         }
+        (Error::Usage(m), false) if m == crate::NO_CHOSEN => {
+            "None of the folders you chose to save is there any more. In Settings, choose again what to save."
+        }
+        (Error::Usage(m), true) if m == crate::NO_CHOSEN => {
+            "Nenhuma das pastas que escolheste guardar existe. Nas Definições, volta a escolher o que guardar."
+        }
         (Error::Session(_), false) => {
             "Your Google session expired. Open XkyHold-wd and sign in again."
         }
@@ -306,9 +312,9 @@ fn report_problem(e: &Error, s: &Settings, now: i64) {
     );
 }
 
-/// Files that could not be read, and items not stored (in use, online-only,
-/// bad names: decision D2), are told at most once a day: a mailbox held open
-/// all day would otherwise notify every hour.
+/// Chosen folders that are missing, files that could not be read, and items
+/// not stored (in use, online-only, bad names: decision D2) are told at most
+/// once a day: a mailbox held open all day would otherwise notify every hour.
 fn report_done(done: &BackupDone, s: &Settings, now: i64) {
     let st = &done.snapshot.stats;
     let pt = portuguese(s);
@@ -322,7 +328,25 @@ fn report_done(done: &BackupDone, s: &Settings, now: i64) {
     } else {
         "Automatic backup done"
     };
-    if st.skipped + left > 0 {
+    if !done.missing.is_empty() {
+        if !may_tell_problem(s, now) {
+            return;
+        }
+        let names = done.missing.join(", ").replace('/', "\\");
+        let body = if pt {
+            format!(
+                "Não estão na tua pasta de utilizador, por isso não foram guardadas: {names}. Abre o XkyHold-wd para veres."
+            )
+        } else {
+            format!("Not in your user folder, so not saved: {names}. Open XkyHold-wd to see.")
+        };
+        let title = if pt {
+            "Faltam pastas que escolheste guardar"
+        } else {
+            "Folders you chose to save are missing"
+        };
+        notify(title, &body);
+    } else if st.skipped + left > 0 {
         if !may_tell_problem(s, now) {
             return;
         }
@@ -381,14 +405,7 @@ fn backup_now(s: &Settings) -> Result<BackupDone> {
             "the list of items not stored could not be written: {e}"
         ));
     }
-    let st = &done.snapshot.stats;
-    let last = LastBackup {
-        time: done.snapshot.time.clone(),
-        files: st.files,
-        bytes: st.bytes,
-        skipped: st.skipped,
-        not_stored: not_stored(st),
-    };
+    let last = done.last_backup();
     Settings::update(|s| {
         s.last_backup = Some(last);
         Ok(())
@@ -641,12 +658,13 @@ mod tests {
                 path: r"E:\XkyHold".into(),
             }),
             automatic: automatic.into(),
-            last_backup: last_hours_ago.map(|h| LastBackup {
+            last_backup: last_hours_ago.map(|h| crate::LastBackup {
                 time: iso(now - h * HOUR),
                 files: 1,
                 bytes: 1,
                 skipped: 0,
                 not_stored: 0,
+                missing: vec![],
             }),
             ..Default::default()
         }

@@ -43,6 +43,9 @@ pub struct LastBackup {
     /// (listed in `last-backup-not-stored.txt`).
     #[serde(default)]
     pub not_stored: u64,
+    /// Chosen items that were not there, as in `What::only`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub missing: Vec<String>,
 }
 
 /// The last check of this backup. One that failed makes the next backup
@@ -185,6 +188,7 @@ mod tests {
                 bytes: 9,
                 skipped: 0,
                 not_stored: 2,
+                missing: vec!["Photos".into()],
             }),
             last_check: Some(LastCheck {
                 time: "2026-11-14T11:00:00.000Z".into(),
