@@ -340,13 +340,13 @@ Melhorias pendentes vistas na Fase 7 (21/11/2026), sem data:
 - **Por ver:** o Drive com o build de produção da 1.0.1, e um pack apagado no Drive com a app aberta (só visto nos testes do engine).
 - **Publicada a 24/12/2026** com o "Sim, publica 1.0.1" do proprietário: <https://github.com/xkyriver/xkyhold-wd/releases/tag/v1.0.1> (etiqueta assinada `v1.0.1` em `9368aaa`; instalador feito em `0994f97`, 3 837 909 bytes, e `SHA256SUMS`; descarregado e conferido). Notas em `docs/releases/1.0.1.md`.
 
-### Versão 1.0.2 (24/12/2026, preparada, por publicar)
+### Versão 1.0.2 (24/12/2026, publicada)
 
 - **Pasta escolhida que não era guardada, sem aviso** (a 1.0.0 e a 1.0.1 têm a falha; encontrada no lx, `0840326`): com "Só algumas pastas", uma pasta que antes tinha sido deixada de fora da pasta inteira continuava em `leave_out`. Agora a escolha ganha (`exclusions`, com teste, sem distinguir maiúsculas); o que está de fora dentro de uma pasta escolhida continua de fora e aparece no resumo, e voltar a marcar a pasta guarda-a toda. As sugestões com lugar fixo já não dizem "Na cópia" quando as pastas as deixam de fora.
 - **Encontrado no teste da atualização:** o engine procura as pastas escolhidas pelo nome exato, por isso uma pasta que só mudou de maiúsculas também não era guardada, sem aviso. O wd passa ao engine o nome como está no disco (`as_on_disk`, com teste).
 - **Visto na VM:** com as mesmas definições, a 1.0.1 não guardou a pasta e a 1.0.2 instalada por cima guardou-a, as duas pelo Agendador; definições, chave e tarefa iguais; `check --full` sem problemas. O ecrã novo pela janela, em inglês, com a cópia a condizer. 23 testes.
 - **Por decidir:** uma pasta escolhida que já não existe (apagada ou com outro nome) é ignorada sem aviso; vale também para o lx.
-- Instalador feito em `74af7bb`; notas em `docs/releases/1.0.2.md`. Faltam o "sim" do proprietário, a data no `CHANGELOG.md`, o push, a etiqueta e a release.
+- **Publicada a 24/12/2026** com o "Sim, publica" do proprietário: <https://github.com/xkyriver/xkyhold-wd/releases/tag/v1.0.2> (etiqueta assinada `v1.0.2` em `33cb9b1`; instalador feito em `74af7bb`, 3 835 715 bytes, e `SHA256SUMS`; descarregado e conferido). Notas em `docs/releases/1.0.2.md`.
 
 ## 8. Questões em aberto
 
