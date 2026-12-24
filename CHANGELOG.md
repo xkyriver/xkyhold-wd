@@ -1,0 +1,23 @@
+# Changelog
+
+## 1.0.1 — unreleased
+
+- When a check finds damaged or missing data, the next backup now really
+  sends it again. Before, it could say all went well and still miss it.
+  When only an older backup lost data, the app says so.
+- "What to save" now has one rule: ticked goes into the backup, unticked
+  stays out. The suggestions used to work the other way round. Your choices
+  are the same.
+- A summary shows everything that is left out, with its size, and the list
+  of folders shows the ones a suggestion leaves out. Suggestions this
+  computer has nothing for are folded away.
+- Docker data, WSL disks, virtual machine disks, Downloads and app caches
+  are now in a group of their own: they may hold things you cannot get
+  again.
+- When some files could not be read, the list says which ones.
+- "Keep backups" never removes the latest backup of a computer, even when
+  several computers share one backup.
+
+## 1.0.0 — 2026-11-21
+
+- First release.

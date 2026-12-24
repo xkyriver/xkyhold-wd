@@ -5,7 +5,9 @@ a local folder. The Windows member of the
 [XkyHold](https://xkyhold.xkyriver.com) family: same encryption, same
 repository format and same look, without the limits of a browser.
 
-**Status:** planning. Nothing to download yet.
+**Download:** the installer for 64-bit Windows 10 and 11 is in
+[Releases](https://github.com/xkyriver/xkyhold-wd/releases/latest). What
+changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## Scope
 
