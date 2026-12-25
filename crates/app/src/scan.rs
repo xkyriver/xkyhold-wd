@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use xkyhold_core::rules::{DEFAULTS, PRESETS, Preset, glob_match};
+use xkyhold_core::rules::{CACHEDIR_SIGNATURE, DEFAULTS, PRESETS, Preset, glob_match};
 use xkyhold_core::{Error, Result};
 
 /// Top-level folders that cloud storage apps keep in sync. They are backed
@@ -57,6 +57,31 @@ fn always_out(rel: &str) -> bool {
         .any(|p| matches(p, rel))
 }
 
+/// A program marked this folder as a cache (CACHEDIR.TAG): never saved. A
+/// mark that is online-only is not read, as that would download it.
+pub fn marked_as_cache(dir: &Path) -> bool {
+    use std::io::Read;
+    let tag = dir.join("CACHEDIR.TAG");
+    let mut head = vec![0u8; CACHEDIR_SIGNATURE.len()];
+    tag.symlink_metadata()
+        .is_ok_and(|m| m.is_file() && !online_only(&m))
+        && std::fs::File::open(tag).is_ok_and(|mut f| f.read_exact(&mut head).is_ok())
+        && head == CACHEDIR_SIGNATURE
+}
+
+#[cfg(windows)]
+fn online_only(meta: &std::fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    const RECALL_ON_OPEN: u32 = 0x4_0000;
+    const RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
+    meta.file_attributes() & (RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS) != 0
+}
+
+#[cfg(not(windows))]
+fn online_only(_: &std::fs::Metadata) -> bool {
+    false
+}
+
 /// The suggestions that match `rel`, an item directly inside `dir`.
 fn presets_of<'a>(dir: &'a Path, rel: &'a str) -> impl Iterator<Item = &'static Preset> + 'a {
     PRESETS.iter().filter(move |p| {
@@ -103,7 +128,7 @@ pub fn folders(home: &Path, rel: &str) -> Result<Vec<Folder>> {
             text_name: name_os.to_str().is_some(),
             mount: false,
             cloud: rel_path.is_empty() && is_cloud(&name),
-            always_out: always_out(&child),
+            always_out: always_out(&child) || marked_as_cache(&entry.path()),
             presets: presets_of(&dir, &child).map(|p| p.id).collect(),
             name,
         });

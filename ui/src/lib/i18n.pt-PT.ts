@@ -140,7 +140,8 @@ export const ptPT: Record<string, string> = {
   '{name} is already kept in the cloud. You may not need it in this backup too.': '{name} já está guardada na nuvem. Talvez não precises dela também nesta cópia.',
   'Leave it out': 'Deixar de fora',
   'Leave out by pattern': 'Deixar de fora por padrão',
-  'One pattern per line, for example **/*.iso': 'Um padrão por linha, por exemplo **/*.iso',
+  'One pattern per line, from your user folder: Videos\\*.iso. Start it with **\\ to look in every folder: **\\*.iso':
+    'Um padrão por linha, a partir da tua pasta de utilizador: Videos\\*.iso. Começa com **\\ para procurar em todas as pastas: **\\*.iso',
   'Keep your user folder safe': 'Mantém a tua pasta de utilizador segura',
   'XkyHold-wd saves your user folder, encrypted on this computer first, so only you can read it. Where should your backup go?': 'O XkyHold-wd guarda a tua pasta de utilizador, encriptada primeiro neste computador, por isso só tu a podes ler. Para onde vai a cópia de segurança?',
   'In your own Drive. XkyHold-wd can only see the files it creates there.': 'No teu próprio Drive. O XkyHold-wd só vê os ficheiros que ele próprio lá cria.',
@@ -191,8 +192,10 @@ export const ptPT: Record<string, string> = {
   'Part of this backup is damaged or missing. Run “Check backup” in Settings.': 'Parte desta cópia de segurança está danificada ou em falta. Usa «Verificar a cópia» nas Definições.',
   'There is already a backup there. Choose it to connect, or use another name or folder.': 'Já existe lá uma cópia de segurança. Escolhe-a para te ligares, ou usa outro nome ou outra pasta.',
   'This folder has other files in it. Choose an empty folder or a new one.': 'Esta pasta tem outros ficheiros. Escolhe uma pasta vazia ou uma nova.',
-  'Another computer is using this backup right now. Try again in a few minutes.': 'Outro computador está a usar esta cópia de segurança neste momento. Tenta novamente dentro de alguns minutos.',
-  'The backup could not be reached. If it is on a disk, check that the disk is connected.': 'Não foi possível chegar à cópia de segurança. Se estiver num disco, verifica se o disco está ligado.',
+  'Another computer is using this backup, or one was cut off less than half an hour ago. Try again in a while.':
+    'Outro computador está a usar esta cópia, ou uma cópia foi interrompida há menos de meia hora. Tenta de novo daqui a pouco.',
+  'The backup could not be reached. If it is on a disk, check that the disk is connected. If it is in Google Drive, check that its folder is not in the trash.':
+    'Não foi possível chegar à cópia de segurança. Se estiver num disco, verifica se o disco está ligado. Se estiver no Google Drive, verifica se a pasta dela não está no lixo.',
   'XkyHold-wd only works with what is inside your user folder.': 'O XkyHold-wd só trabalha com o que está dentro da tua pasta de utilizador.',
   'This copy of XkyHold-wd was built without Google Drive. Use a folder on this computer or a disk.': 'Esta versão do XkyHold-wd foi compilada sem o Google Drive. Usa uma pasta deste computador ou um disco.',
   'Backup complete: {files}, {size}; {sent} sent.': 'Cópia concluída: {files}, {size}; {sent} enviados.',
@@ -322,8 +325,8 @@ export const ptPT: Record<string, string> = {
   'left out above, with its folder': 'de fora, em cima, com a pasta onde está',
   'Only what is inside the folders you chose is saved. The sizes below are for your whole user folder.':
     'Só é guardado o que está dentro das pastas que escolheste. Os tamanhos em baixo são da pasta de utilizador inteira.',
-  'None of the folders you chose to save is there any more, so no backup was made. In Settings, choose again what to save.':
-    'Nenhuma das pastas que escolheste guardar existe, por isso não foi feita nenhuma cópia. Nas Definições, volta a escolher o que guardar.',
+  'None of the folders you chose can be saved, so no backup was made: they are gone, or another choice leaves them out. In Settings, choose again what to save.':
+    'Nenhuma das pastas que escolheste pode ser guardada, por isso não foi feita nenhuma cópia: já não existem, ou outra escolha deixa-as de fora. Nas Definições, volta a escolher o que guardar.',
   '1 folder you chose is missing.': 'Falta 1 pasta que escolheste.',
   '{n} folders you chose are missing.': 'Faltam {n} pastas que escolheste.',
   'Folders you chose to save are missing': 'Faltam pastas que escolheste guardar',
@@ -334,5 +337,19 @@ export const ptPT: Record<string, string> = {
   '{name} is not in your user folder any more, so it is not saved. If you renamed or moved it, choose it again.':
     '{name} já não está na tua pasta de utilizador, por isso não é guardada. Se lhe mudaste o nome ou o lugar, volta a escolhê-la.',
   'Take it off': 'Tirar da lista',
+  'None of the folders you chose.': 'Nenhuma das pastas que escolheste.',
+  '{name} is not saved: a suggestion or a pattern below leaves it out, or it is marked as a cache.':
+    '{name} não é guardada: uma sugestão ou um padrão em baixo deixa-a de fora, ou está marcada como cache.',
+  '1 folder you chose is left out by another choice.': 'Outra escolha deixa de fora 1 pasta que escolheste.',
+  '{n} folders you chose are left out by other choices.': 'Outras escolhas deixam de fora {n} pastas que escolheste.',
+  'part of it': 'em parte',
+  'The settings file of XkyHold-wd is damaged: %APPDATA%\\xkyhold-wd\\config.toml. Move it to another folder, open XkyHold-wd again and connect to your backup with its password. Your backup is not affected.':
+    'O ficheiro de definições do XkyHold-wd está danificado: %APPDATA%\\xkyhold-wd\\config.toml. Move-o para outra pasta, volta a abrir o XkyHold-wd e liga-te à tua cópia com a palavra-passe. A cópia de segurança não é afetada.',
+  '{n} could not be restored: {names}. Their data is damaged or missing in this backup, another program is using the file there, or the folder does not take them. Everything else was restored. An earlier backup may still have them.':
+    'Não foi possível restaurar {n}: {names}. Os dados estão danificados ou em falta nesta cópia, outro programa está a usar o ficheiro, ou a pasta não os aceita. Tudo o resto foi restaurado. Uma cópia anterior pode ainda tê-los.',
+  '{n} came back without their attributes or dates, which this disk does not take.': '{n} voltaram sem os atributos ou as datas, que este disco não aceita.',
+  'The disk is full. Free some space on it, or use another one, and try again.': 'O disco está cheio. Liberta espaço nele, ou usa outro, e tenta de novo.',
+  'XkyHold-wd may not write there. Choose another folder, or check its permissions and that the disk is not read-only.':
+    'O XkyHold-wd não pode escrever aí. Escolhe outra pasta, ou vê as permissões dela e se o disco não está só de leitura.',
   'Your backup needs your attention': 'A tua cópia de segurança precisa da tua atenção',
 }

@@ -10,6 +10,7 @@
   let {
     mode,
     chosen,
+    leftOut = [],
     covered,
     toggle,
     close,
@@ -17,6 +18,8 @@
     mode: 'leave-out' | 'only'
     /** Paths relative to home: left out, or chosen, depending on the mode. */
     chosen: string[]
+    /** In "only" mode: what is left out inside the chosen folders. */
+    leftOut?: string[]
     /** The suggestion that already leaves a folder out, if one does. */
     covered: (f: FolderInfo) => string | null
     toggle: (path: string, on: boolean) => void
@@ -28,9 +31,23 @@
   let failed = $state(false)
 
   const here = (name: string) => [...trail, name].join('/')
-  const isChosen = (name: string) => chosen.includes(here(name))
-  /** Shown ticked: kept (leave-out mode) or chosen (only mode). */
-  const ticked = (f: FolderInfo) => (f.always_out || covered(f) ? false : mode === 'leave-out' ? !isChosen(f.name) : isChosen(f.name))
+  // Windows names ignore case.
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+  const under = (path: string, folder: string) => path.toLowerCase().startsWith(`${folder}/`.toLowerCase())
+  const isChosen = (name: string) => chosen.some((c) => same(c, here(name)))
+  /** Inside a chosen folder everything is saved, except what was left out. */
+  const inChosen = (f: FolderInfo) => mode === 'only' && chosen.some((c) => under(here(f.name), c))
+  /** Shown ticked: it goes into the backup. */
+  const ticked = (f: FolderInfo) =>
+    f.always_out || covered(f)
+      ? false
+      : mode === 'leave-out'
+        ? !isChosen(f.name)
+        : isChosen(f.name) || (inChosen(f) && !leftOut.some((o) => same(o, here(f.name)) || under(here(f.name), o)))
+
+  /** Only something inside it is chosen, or left out. */
+  const partly = (f: FolderInfo) =>
+    ticked(f) === (mode === 'leave-out') && !f.always_out && !covered(f) && chosen.some((c) => under(c, here(f.name)))
 
   $effect(() => {
     const path = trail.join('/')
@@ -83,10 +100,14 @@
             <input
               type="checkbox"
               checked={ticked(f)}
-              disabled={f.always_out || !!covered(f) || !f.text_name}
+              indeterminate={partly(f)}
+              disabled={f.always_out || !!covered(f) || !f.text_name || inChosen(f)}
               onchange={(e) => change(f, e.currentTarget.checked)}
             />
-            <span class:out={!ticked(f)}>{f.name}</span>
+            <span class:out={!ticked(f) && !partly(f)}>{f.name}</span>
+            {#if partly(f)}
+              <span class="small muted">{t('part of it')}</span>
+            {/if}
             {#if f.always_out}
               <span class="small muted">{t('always left out')}</span>
             {:else if covered(f)}
@@ -100,7 +121,7 @@
               <span class="small muted">{f.cloud ? '· ' : ''}{t('left out')}</span>
             {/if}
           </label>
-          {#if !f.always_out && !covered(f) && !f.mount && (mode === 'only' || ticked(f))}
+          {#if !f.always_out && !covered(f) && !f.mount && f.text_name && (mode === 'only' || ticked(f))}
             <button class="link" onclick={() => (trail = [...trail, f.name])} aria-label={t('Open {name}', { name: f.name })}>›</button>
           {/if}
         </li>

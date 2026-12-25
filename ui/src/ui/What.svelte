@@ -4,7 +4,7 @@
   // out. Links, junctions and mount points are never followed.
   import { onMount, untrack } from 'svelte'
   import { api, on } from '../lib/api'
-  import type { FolderInfo, What } from '../lib/api'
+  import type { FolderInfo, Unsaved, What } from '../lib/api'
   import { formatBytes } from '../lib/format'
   import { t } from '../lib/i18n.svelte'
   import Tree from './Tree.svelte'
@@ -94,22 +94,27 @@
     return () => stop?.()
   })
 
-  // Chosen folders that were deleted, moved or renamed: the list below does
-  // not show them, so this is where they are taken off.
-  let missing = $state<string[]>([])
+  // Chosen folders that a backup would not save: gone (the list of folders
+  // does not show those, so this is where they are taken off), or left out
+  // by another choice.
+  let unsaved = $state<Unsaved>({ missing: [], left_out: [] })
   $effect(() => {
-    const only = [...what.only]
+    const now = $state.snapshot(what)
     let stale = false
-    api.missingChosen(only).then((list) => !stale && (missing = list), () => {})
+    if (now.only.length === 0) unsaved = { missing: [], left_out: [] }
+    else api.unsavedChosen(now).then((u) => !stale && (unsaved = u), () => {})
     return () => (stale = true)
   })
+  const missing = $derived(unsaved.missing.filter((p) => what.only.includes(p)))
+  const ruledOut = $derived(unsaved.left_out.filter((p) => what.only.includes(p)))
+  const saved = $derived(what.only.filter((p) => !missing.includes(p) && !ruledOut.includes(p)))
 
   const update = (patch: Partial<What>) => change({ ...what, ...patch })
   /** Paths as Windows shows them. */
   const windowsPaths = (paths: string[]) => paths.map((p) => p.replaceAll('/', '\\')).join(', ')
 
   function toggleIn(list: string[], path: string, on: boolean): string[] {
-    const rest = list.filter((p) => p !== path && !p.startsWith(path + '/'))
+    const rest = list.filter((p) => !inside(p, path))
     return on ? [...rest, path].sort() : rest
   }
 
@@ -225,7 +230,7 @@
   <dl class="summary small">
     {#if only}
       <dt>{t('In the backup')}</dt>
-      <dd>{what.only.length === 0 ? t('Choose at least one folder. Until you do, the whole user folder is saved.') : windowsPaths(what.only)}</dd>
+      <dd>{what.only.length === 0 ? t('Choose at least one folder. Until you do, the whole user folder is saved.') : windowsPaths(saved) || t('None of the folders you chose.')}</dd>
     {/if}
     <dt>{t('Left out')}</dt>
     <dd>
@@ -241,16 +246,23 @@
     </dd>
   </dl>
 
-  {#each missing.filter((p) => what.only.includes(p)) as path (path)}
+  {#each missing as path (path)}
     <div class="banner warn" role="status">
       <span>{t('{name} is not in your user folder any more, so it is not saved. If you renamed or moved it, choose it again.', { name: windowsPaths([path]) })}</span>
       <button class="btn" onclick={() => update({ only: toggleIn(what.only, path, false) })}>{t('Take it off')}</button>
     </div>
   {/each}
 
+  {#each ruledOut as path (path)}
+    <div class="banner warn" role="status">
+      <span>{t('{name} is not saved: a suggestion or a pattern below leaves it out, or it is marked as a cache.', { name: windowsPaths([path]) })}</span>
+      <button class="btn" onclick={() => update({ only: toggleIn(what.only, path, false) })}>{t('Take it off')}</button>
+    </div>
+  {/each}
+
   {#if browsing}
     {#if only}
-      <Tree mode="only" chosen={what.only} {covered} toggle={chooseOnly} close={() => (browsing = false)} />
+      <Tree mode="only" chosen={what.only} {leftOut} {covered} toggle={chooseOnly} close={() => (browsing = false)} />
     {:else}
       <Tree
         mode="leave-out"
@@ -317,7 +329,7 @@
   <details>
     <summary class="small">{t('Leave out by pattern')}</summary>
     <div class="stack tight">
-      <label for="patterns" class="small muted">{t('One pattern per line, for example **/*.iso')}</label>
+      <label for="patterns" class="small muted">{t('One pattern per line, from your user folder: Videos\\*.iso. Start it with **\\ to look in every folder: **\\*.iso')}</label>
       <textarea id="patterns" rows="3" bind:value={patternText} onblur={savePatterns} spellcheck="false"></textarea>
     </div>
   </details>

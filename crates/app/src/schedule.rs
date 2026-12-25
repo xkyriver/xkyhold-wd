@@ -73,8 +73,12 @@ fn interval(automatic: &str) -> Option<i64> {
     }
 }
 
+/// None for no time, and for one in the future: the clock was wrong then,
+/// and waiting for it to pass could stop backups for years.
 fn since(time: Option<&str>, now: i64) -> Option<i64> {
-    time.and_then(parse_iso).map(|t| now - t)
+    time.and_then(parse_iso)
+        .map(|t| now - t)
+        .filter(|&t| t >= -HOUR)
 }
 
 pub fn due(s: &Settings, now: i64) -> Due {
@@ -202,9 +206,17 @@ fn plural(n: i64, one: &str, many: &str) -> String {
     }
 }
 
+/// Whole days, to the nearest: 23 hours are a day, never "0 days ago".
+fn days_ago(elapsed: i64) -> i64 {
+    ((elapsed + DAY / 2) / DAY).max(1)
+}
+
 fn remind(s: &Settings, now: i64) {
     let pt = portuguese(s);
-    let days = since(s.last_backup.as_ref().map(|l| l.time.as_str()), now).map(|l| l / DAY);
+    let days = s
+        .last_backup
+        .as_ref()
+        .map(|l| since(Some(&l.time), now).map_or(1, days_ago));
     let body = match (days, pt) {
         (None, false) => "You have not made a backup yet. Open XkyHold-wd to make one.".to_owned(),
         (None, true) => {
@@ -242,10 +254,10 @@ fn problem_text(e: &Error, pt: bool) -> &'static str {
             "O XkyHold-wd precisa de guardar a chave da cópia neste computador. Nas Definições, assinala «Abrir esta cópia neste computador sem a palavra-passe»."
         }
         (Error::Usage(m), false) if m == crate::NO_CHOSEN => {
-            "None of the folders you chose to save is there any more. In Settings, choose again what to save."
+            "None of the folders you chose can be saved: they are gone, or another choice leaves them out. In Settings, choose again what to save."
         }
         (Error::Usage(m), true) if m == crate::NO_CHOSEN => {
-            "Nenhuma das pastas que escolheste guardar existe. Nas Definições, volta a escolher o que guardar."
+            "Nenhuma das pastas que escolheste pode ser guardada: já não existem, ou outra escolha deixa-as de fora. Nas Definições, volta a escolher o que guardar."
         }
         (Error::Session(_), false) => {
             "Your Google session expired. Open XkyHold-wd and sign in again."
@@ -258,6 +270,12 @@ fn problem_text(e: &Error, pt: bool) -> &'static str {
         }
         (Error::NotFound(m), true) if m.starts_with("Google Drive backup") => {
             "A tua cópia de segurança já não está no Google Drive. Abre o XkyHold-wd para ver o que fazer."
+        }
+        (Error::Io(_), false) if e.kind() == "disk-full" => {
+            "The disk with your backup is full. Free some space on it. What is in the “trash” folder inside the backup is no longer needed and can be deleted."
+        }
+        (Error::Io(_), true) if e.kind() == "disk-full" => {
+            "O disco da tua cópia de segurança está cheio. Liberta espaço nele. O que está na pasta «trash», dentro da cópia, já não é preciso e pode ser apagado."
         }
         (Error::Io(_) | Error::NotFound(_), false) => {
             "The backup could not be reached. If it is on a disk, connect it: the next automatic backup runs by itself."
@@ -290,12 +308,13 @@ fn may_tell_problem(s: &Settings, now: i64) -> bool {
     true
 }
 
-/// Problems are shown at most once a day. A network that is down is only
-/// worth a message when backups have been failing for two days.
+/// Problems are shown at most once a day. A network that is down, or another
+/// computer busy with the same backup, is only worth a message when backups
+/// have been failing for two days.
 fn report_problem(e: &Error, s: &Settings, now: i64) {
     crate::log(&format!("automatic backup failed: {} ({e})", e.kind()));
     let last = since(s.last_backup.as_ref().map(|l| l.time.as_str()), now);
-    if matches!(e, Error::Network(_)) && last.is_some_and(|l| l < 2 * DAY) {
+    if matches!(e, Error::Network(_) | Error::Busy) && last.is_some_and(|l| l < 2 * DAY) {
         return;
     }
     if !may_tell_problem(s, now) {
@@ -328,11 +347,11 @@ fn report_done(done: &BackupDone, s: &Settings, now: i64) {
     } else {
         "Automatic backup done"
     };
-    if !done.missing.is_empty() {
+    if !done.unsaved.missing.is_empty() {
         if !may_tell_problem(s, now) {
             return;
         }
-        let names = done.missing.join(", ").replace('/', "\\");
+        let names = done.unsaved.missing.join(", ").replace('/', "\\");
         let body = if pt {
             format!(
                 "Não estão na tua pasta de utilizador, por isso não foram guardadas: {names}. Abre o XkyHold-wd para veres."
@@ -413,10 +432,40 @@ fn backup_now(s: &Settings) -> Result<BackupDone> {
     Ok(done)
 }
 
+/// Settings that cannot be read stop every backup and reminder: said once a
+/// day. The settings cannot remember when, so a file does.
+fn report_settings() {
+    let pt = portuguese(&Settings::default());
+    let told = crate::app_dir("LOCALAPPDATA")
+        .ok()
+        .map(|d| d.join("settings-problem"));
+    let recent = told
+        .as_ref()
+        .and_then(|p| p.metadata().ok()?.modified().ok()?.elapsed().ok());
+    if recent.is_some_and(|t| t.as_secs() < 20 * 3600) {
+        return;
+    }
+    notify(
+        if pt {
+            "A cópia automática não correu"
+        } else {
+            "The automatic backup could not run"
+        },
+        if pt {
+            "Não foi possível ler as definições do XkyHold-wd. Abre-o para veres o que se passa."
+        } else {
+            "The settings of XkyHold-wd could not be read. Open it to see what is wrong."
+        },
+    );
+    if let Some(path) = told {
+        let _ = std::fs::write(path, "");
+    }
+}
+
 /// The hourly run. Returns an error only for the log; the user hears about
 /// problems through a notification.
 pub fn run_scheduled() -> Result<()> {
-    let s = Settings::load()?;
+    let s = Settings::load().inspect_err(|_| report_settings())?;
     let now = now_ms();
     match due(&s, now) {
         Due::Nothing => Ok(()),
@@ -690,6 +739,13 @@ mod tests {
         s.remind_days = 0;
         assert_eq!(due(&s, now), Due::Nothing);
         assert!(!wanted(&s));
+        // The clock was ahead at the last backup: do not wait for that day.
+        let ahead = settings("daily", Some(-300), now);
+        assert_eq!(due(&ahead, now), Due::Backup);
+        assert_eq!(
+            [1, 11, 23, 36, 60].map(|h| days_ago(h * HOUR)),
+            [1, 1, 1, 2, 3]
+        );
         // Nothing set up: nothing to do, and no task.
         assert_eq!(due(&Settings::default(), now), Due::Nothing);
         assert!(!wanted(&Settings::default()));

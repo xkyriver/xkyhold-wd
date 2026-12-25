@@ -7,6 +7,31 @@
   and keeps the old backups that may still have them.
 - When none of the chosen folders is there, no backup is made and the app
   says why. Before, it made an empty one.
+- "What to save" stays on "Only some folders" when the last one is taken off,
+  and asks for another.
+- A chosen folder that another choice leaves out (a suggestion, a pattern or a
+  cache mark) was not saved, without a word. The app now says so.
+- Patterns such as `Videos\`, `~\Videos` and `Videos\*.iso` work; they did
+  nothing.
+- The folder list shows cache folders as left out, and marks a folder when
+  only part of it is saved.
+- If the disk with the backup is unplugged while the app is open, or the
+  backup's folder in Google Drive is moved to the trash, the backup stops and
+  says so. Before, it could say it was done.
+- Restoring goes on past a file it cannot restore, such as one another program
+  is using, and names it. Before, the first one stopped everything.
+- "Keep both" could restore two files under the same new name, so that one of
+  them was lost. Each now gets its own.
+- Damage to one stored file no longer costs the files next to it, and a
+  damaged index or backup record no longer keeps the whole backup from
+  opening. The next backup repairs what it can.
+- The check notices stored files that were cut short, as an unplugged disk
+  can leave them.
+- Automatic backups no longer wait when the clock was ahead at the last one,
+  and say when the settings cannot be read.
+- A cache mark (`CACHEDIR.TAG`) that OneDrive keeps online only is no longer
+  downloaded.
+- A full disk, a read-only place and damaged settings have their own messages.
 
 ## 1.0.2 — 2026-12-24
 

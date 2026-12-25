@@ -369,8 +369,11 @@ fn run(cli: &Cli) -> Result<()> {
                 human(s.bytes),
                 human(done.uploaded)
             );
-            for path in &done.missing {
+            for path in &done.unsaved.missing {
                 println!("  not there, so not saved: {path}");
+            }
+            for path in &done.unsaved.left_out {
+                println!("  left out by another choice, so not saved: {path}");
             }
             for (count, what) in [
                 (s.skipped, "could not be read and were skipped"),
@@ -525,6 +528,11 @@ fn run(cli: &Cli) -> Result<()> {
                     r.unknown,
                     "items of a kind this version does not know were skipped",
                 ),
+                (
+                    r.xattr_failures,
+                    "items came back without their attributes or dates, which this disk does not take",
+                ),
+                (r.failed, "items could not be restored; everything else was"),
             ] {
                 if count > 0 {
                     println!("  {count} {what}");
@@ -550,6 +558,12 @@ fn run(cli: &Cli) -> Result<()> {
                     println!("    {path}  ->  {target}");
                 }
             }
+            for (path, why) in &r.failures {
+                println!("    not restored: {path} ({why})");
+            }
+            if r.failed > 0 {
+                return Err(Error::Usage("the restore is not complete".into()));
+            }
         }
         Command::Check { full } => {
             let repo = open(cli)?;
@@ -573,7 +587,7 @@ fn run(cli: &Cli) -> Result<()> {
         Command::Forget { keep_months } => {
             let (dest, path) = destination(cli)?;
             let mut repo = open_dest(cli, dest.clone())?;
-            let n = xkyhold_wd_app::forget(&mut repo, dest, path.as_deref(), *keep_months)?;
+            let n = xkyhold_wd_app::forget(&mut repo, dest, path.as_deref(), *keep_months, true)?;
             println!("{n} old backups removed.");
         }
         Command::Status => {

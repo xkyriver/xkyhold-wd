@@ -46,6 +46,7 @@ impl From<Error> for UiError {
         let kind = match &e {
             // Errors from the glue that the UI words differently.
             Error::Usage(m) if m == xkyhold_wd_app::NO_CHOSEN => "no-chosen",
+            Error::Usage(m) if m == xkyhold_wd_app::settings::BROKEN_SETTINGS => "settings",
             Error::Usage(m) if m.starts_with("Credential Manager") => "keyring",
             Error::Usage(m) if m.starts_with("Task Scheduler") => "scheduler",
             Error::Usage(m) if m.contains("Google client") => "no-client",
@@ -566,7 +567,7 @@ async fn backup_now(app: AppHandle, state: State<'_, AppState>) -> Res<()> {
             "bad_names": st.bad_names.unwrap_or(0), "special": st.special.unwrap_or(0),
             "issues_file": issues_file,
             "forgotten": done.forgotten, "cleanup_failed": done.cleanup_error.is_some(),
-            "missing": done.missing.len(),
+            "missing": done.unsaved.missing.len(), "left_out": done.unsaved.left_out.len(),
         }))
     })
 }
@@ -848,6 +849,10 @@ async fn restore_start(
                 "link not restored (Windows refused it): {path} -> {link}"
             ));
         }
+        for (path, why) in &r.failures {
+            xkyhold_wd_app::log(&format!("not restored: {path}: {why}"));
+        }
+        let failed: Vec<&String> = r.failures.iter().take(5).map(|(path, _)| path).collect();
         let renamed: Vec<String> = r
             .renamed
             .iter()
@@ -862,7 +867,8 @@ async fn restore_start(
             .collect();
         Ok(json!({
             "files": r.files, "bytes": r.bytes, "folders": r.folders, "existing": r.existing,
-            "bad_names": r.bad_names, "unknown": r.unknown,
+            "bad_names": r.bad_names, "unknown": r.unknown, "attributes": r.xattr_failures,
+            "failed": r.failed, "failed_names": failed,
             "renamed": r.renamed.len(), "renamed_list": renamed,
             "links_refused": r.links_refused.len(), "links_refused_list": refused,
             "folder": target.display().to_string(),
@@ -1063,13 +1069,14 @@ async fn folders(path: String) -> Res<Vec<FolderInfo>> {
         .collect())
 }
 
-/// The chosen folders that are not there any more.
+/// The chosen folders that a backup would not save.
 #[tauri::command]
-async fn missing_chosen(only: Vec<String>) -> Res<Vec<String>> {
+async fn unsaved_chosen(what: What) -> Res<xkyhold_wd_app::Unsaved> {
     blocking(move || {
-        Ok(xkyhold_wd_app::missing_chosen(
+        Ok(xkyhold_wd_app::unsaved_chosen(
             &xkyhold_wd_app::home()?,
-            &only,
+            &what,
+            None,
         )?)
     })
     .await
@@ -1157,7 +1164,7 @@ pub fn run() {
             set_remember,
             forget_computer,
             folders,
-            missing_chosen,
+            unsaved_chosen,
             presets,
             count_sizes,
             open_folder,

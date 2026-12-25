@@ -16,6 +16,14 @@ export interface What {
   cross_mounts: string[]
 }
 
+/** Chosen folders that are not saved. */
+export interface Unsaved {
+  /** Not there any more. */
+  missing: string[]
+  /** Left out by a suggestion, a pattern, or as a cache. */
+  left_out: string[]
+}
+
 export interface LastBackup {
   time: string
   files: number
@@ -161,7 +169,7 @@ export const api = {
   forgetComputer: () => invoke<void>('forget_computer'),
   folders: (path: string) => invoke<FolderInfo[]>('folders', { path }),
   /** Which of the chosen folders are not there any more. */
-  missingChosen: (only: string[]) => invoke<string[]>('missing_chosen', { only }),
+  unsavedChosen: (what: What) => invoke<Unsaved>('unsaved_chosen', { what }),
   presets: () => invoke<string[]>('presets'),
   countSizes: () => invoke<void>('count_sizes'),
   openFolder: (path: string) => invoke<void>('open_folder', { path }),

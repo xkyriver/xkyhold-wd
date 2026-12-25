@@ -67,7 +67,9 @@ export function explain(err: unknown): string {
     case 'read':
       return t('A folder could not be read. Check that it still exists.')
     case 'no-chosen':
-      return t('None of the folders you chose to save is there any more, so no backup was made. In Settings, choose again what to save.')
+      return t('None of the folders you chose can be saved, so no backup was made: they are gone, or another choice leaves them out. In Settings, choose again what to save.')
+    case 'settings':
+      return t('The settings file of XkyHold-wd is damaged: %APPDATA%\\xkyhold-wd\\config.toml. Move it to another folder, open XkyHold-wd again and connect to your backup with its password. Your backup is not affected.')
     case 'refused':
       return t('Google Drive refused the request. Your Drive may be full.')
     case 'network':
@@ -81,12 +83,16 @@ export function explain(err: unknown): string {
     case 'not-empty':
       return t('This folder has other files in it. Choose an empty folder or a new one.')
     case 'busy':
-      return t('Another computer is using this backup right now. Try again in a few minutes.')
+      return t('Another computer is using this backup, or one was cut off less than half an hour ago. Try again in a while.')
     case 'read-only':
       return t('This backup was made by XkyHold in a browser. You can restore from it, but new backups need a backup made by XkyHold-wd.')
+    case 'disk-full':
+      return t('The disk is full. Free some space on it, or use another one, and try again.')
+    case 'no-permission':
+      return t('XkyHold-wd may not write there. Choose another folder, or check its permissions and that the disk is not read-only.')
     case 'io':
     case 'not-found':
-      return t('The backup could not be reached. If it is on a disk, check that the disk is connected.')
+      return t('The backup could not be reached. If it is on a disk, check that the disk is connected. If it is in Google Drive, check that its folder is not in the trash.')
     case 'outside-home':
       return t('XkyHold-wd only works with what is inside your user folder.')
     case 'root':
@@ -259,6 +265,8 @@ function finished(done: JobDone): void {
     ]
     if (num(s.missing) === 1) parts.push(t('1 folder you chose is missing.'))
     else if (num(s.missing) > 1) parts.push(t('{n} folders you chose are missing.', { n: num(s.missing) }))
+    if (num(s.left_out) === 1) parts.push(t('1 folder you chose is left out by another choice.'))
+    else if (num(s.left_out) > 1) parts.push(t('{n} folders you chose are left out by other choices.', { n: num(s.left_out) }))
     if (num(s.skipped) > 0) parts.push(t('{n} could not be read.', { n: fileCount(num(s.skipped)) }))
     // Decision D2: the counts here, the list in a file on this computer.
     const held: string[] = []
@@ -288,7 +296,15 @@ function finished(done: JobDone): void {
           n: num(s.links_refused),
         }),
       )
+    if (num(s.attributes) > 0) parts.push(t('{n} came back without their attributes or dates, which this disk does not take.', { n: num(s.attributes) }))
     const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : [])
+    if (num(s.failed) > 0) {
+      const names = list(s.failed_names).join(', ').replaceAll('/', '\\')
+      app.error = t('{n} could not be restored: {names}. Their data is damaged or missing in this backup, another program is using the file there, or the folder does not take them. Everything else was restored. An earlier backup may still have them.', {
+        n: num(s.failed),
+        names: num(s.failed) > 5 ? `${names}…` : names,
+      })
+    }
     app.noticeDetails = [...list(s.renamed_list), ...list(s.links_refused_list).map((p) => t('link not restored: {path}', { path: p }))]
     const more = num(s.renamed) + num(s.links_refused) - app.noticeDetails.length
     if (more > 0) app.noticeDetails.push(t('and {n} more, listed in the log', { n: more }))

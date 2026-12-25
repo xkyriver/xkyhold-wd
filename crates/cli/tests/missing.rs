@@ -128,6 +128,49 @@ fn a_chosen_folder_that_is_gone_is_said() {
     let error = text(s.run(&none), false);
     assert!(error.contains("none of the chosen folders"), "{error}");
     assert_eq!(s.ok(&["snapshots"]), before, "no empty backup");
+
+    // There, but a pattern leaves it out.
+    let out = [
+        "backup",
+        "--only",
+        "Documents",
+        "--only",
+        "Pictures",
+        "--pattern",
+        "Pictures\\",
+    ];
+    let said = s.ok(&out);
+    assert!(
+        said.contains("left out by another choice, so not saved: Pictures"),
+        "{said}"
+    );
+}
+
+/// The backup's folder goes away while a backup is asked for: nothing new is
+/// made in its place, and it is said.
+#[test]
+fn a_backup_folder_that_is_gone_is_an_error() {
+    let s = Setup::new(&["Documents/a"]);
+    s.ok(&["backup"]);
+    let away = s.repo.with_extension("away");
+    std::fs::rename(&s.repo, &away).unwrap();
+    text(s.run(&["backup"]), false);
+    assert!(!s.repo.exists());
+    std::fs::rename(&away, &s.repo).unwrap();
+    assert_eq!(s.ok(&["snapshots"]).lines().count(), 1);
+}
+
+#[test]
+fn damaged_settings_are_said() {
+    let s = Setup::new(&["Documents/a"]);
+    let settings = s.home.join("AppData/Roaming/xkyhold-wd/config.toml");
+    std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+    for broken in [&b"[what\nx"[..], &[0u8, 0xff, 0xfe][..]] {
+        std::fs::write(&settings, broken).unwrap();
+        let error = text(s.run(&["backup"]), false);
+        assert!(error.contains("the settings file"), "{error}");
+        assert_eq!(std::fs::read(&settings).unwrap(), broken, "left as it was");
+    }
 }
 
 #[test]
