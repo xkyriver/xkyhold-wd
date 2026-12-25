@@ -356,7 +356,7 @@ Melhorias pendentes vistas na Fase 7 (21/11/2026), sem data:
 - **Visto na VM** (build de debug, sem instalador; 25 testes): Início, "O que guardar" e o erro sem nenhuma pasta, em inglês e em português; as duas notificações, com `--scheduled` corrido à mão; e uma pasta real do OneDrive só com ficheiros só online, que não faltou e cujos ficheiros ficaram com os mesmos atributos.
 - **Por ver:** o mesmo pelo Agendador e com o instalador. Uma pasta escolhida dentro de outro tipo de ponto de reanálise (que não seja ligação, junction, OneDrive ou deduplicação) não é guardada pelo engine e não é dita em falta.
 
-### Versão 1.0.3: correções da lx 1.0.9 (25/12/2026, preparada, por publicar)
+### Versão 1.0.3: correções da lx 1.0.9 (25/12/2026, publicada)
 
 - **O quê:** todas as correções da ronda de testes da lx 1.0.9, de uma vez (lista no `CHANGELOG.md`, "Unreleased"). Motor em `3d1545c`, que junta ao da lx 1.0.9 o restauro no Windows a continuar depois de uma falha e uma marca `CACHEDIR.TAG` só online que já não é descarregada.
 - **Falha nova, corrigida nas duas apps:** com "Manter os dois", dois itens da mesma pasta podiam ficar com o mesmo nome novo, e um perdia-se sem aviso (por exemplo, com `a.txt` e `a (restored).txt` na cópia). A lx publicada (1.0.9) ainda a tem.
@@ -365,6 +365,7 @@ Melhorias pendentes vistas na Fase 7 (21/11/2026), sem data:
 - **Versão preparada:** motor `3d1545c` enviado para o GitHub; instalador feito na VM a partir do commit `a9d7472` (3 872 598 bytes), em `target/release-1.0.3/` com `SHA256SUMS`. Notas em `docs/releases/1.0.3.md`.
 - **Visto com o instalador:** 1.0.3 por cima da 1.0.2, com definições, chaves e tarefa iguais; a tarefa fez uma cópia com cada versão e só a 1.0.3 avisou da pasta em falta (notificação e Início em português).
 - **Visto pela linha de comandos** (build de debug): Google Drive (criar, duas cópias, `check --full` e restauro igual, na pasta `XkyHold-wd test 1.0.3`); disco cheio, com a cópia seguinte a aproveitar o que já lá estava.
+- **Publicada a 25/12/2026** com o "sim" do proprietário: <https://github.com/xkyriver/xkyhold-wd/releases/tag/v1.0.3> (etiqueta assinada `v1.0.3` em `a9d7472`).
 - **Por ver:** um `CACHEDIR.TAG` só online verdadeiro, e o Drive pela janela da app instalada (só pela linha de comandos).
 - **Diferenças que ficam em relação à lx** (funcionalidades, não correções): aviso de perdas, verificação mensal, lembrete da palavra-passe, atualização pela app e desligar no fim.
 
