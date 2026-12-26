@@ -379,7 +379,8 @@ Melhorias pendentes vistas na Fase 7 (21/11/2026), sem data:
   - Os detalhes técnicos levam a versão do Windows. Do registo saem só o tipo e a hora dos erros, de uma lista fixa em `crates/app/src/report.rs`: um tipo novo de erro tem de ser acrescentado lá. O Windows só abre endereços até cerca de 2000 caracteres; um relatório mais comprido é copiado, com um aviso para o colar no email.
   - Corrigido: com `XKYHOLD_WD_NO_TASK`, guardar as definições escrevia na mesma a tarefa agendada (só builds de debug).
   - **Testes automáticos** a passar em Linux e no Windows. **Visto na VM** (`scripts/vm/run-window-apart.ps1`: pasta de utilizador, definições e sessões Google à parte): cópia numa pasta local, detalhes técnicos, e o endereço do Gmail a chegar inteiro ao Chrome. **Visto com um motor simulado:** mudar, cancelar, palavra-passe errada, cópia nova e voltar.
-  - **Por testar:** a mudança com duas contas Google a sério, e "Outro programa de email" (a VM não tem nenhum).
+  - **Testado pelo proprietário a 26/12/2026** na VM, com o Google a sério e duas contas: criar, cancelar, mudar, voltar. No fim, o Gestor de Credenciais tinha só a sessão e a chave da conta em uso; a app instalada, as suas chaves e a tarefa agendada ficaram iguais.
+  - **Por testar:** "Outro programa de email" (a VM não tem nenhum).
 
 ## 8. Questões em aberto
 
