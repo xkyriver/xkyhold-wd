@@ -169,6 +169,7 @@
         value={status.remembered ? t('Not asked on this computer') : t('Asked each time XkyHold-wd opens')}
         open={() => (app.page = 'password')}
       />
+      <Row icon="mail" label={t('Report a problem')} value={t('By email, and you see everything it has.')} open={() => (app.reporting = true)} />
     </div>
   </section>
 

@@ -140,7 +140,7 @@ fn windows_language() -> Option<String> {
 }
 
 /// No console window flashes when the hidden task starts a helper.
-fn hidden(cmd: &mut Command) -> &mut Command {
+pub(crate) fn hidden(cmd: &mut Command) -> &mut Command {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -652,6 +652,11 @@ fn write_utf16(path: &Path, text: &str) -> Result<()> {
 /// while a backup is set up and automatic backups or reminders are on. Also
 /// keeps it pointing at this program, which may have moved.
 pub fn sync_task(s: &Settings) -> Result<()> {
+    // Development: a window on a test setup leaves the real task alone.
+    #[cfg(debug_assertions)]
+    if std::env::var_os("XKYHOLD_WD_NO_TASK").is_some() {
+        return Ok(());
+    }
     if !wanted(s) {
         remove_task();
         unregister_app_id();

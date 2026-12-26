@@ -30,7 +30,7 @@ use xkyhold_core::tree::EntryKind;
 use xkyhold_dest_drive::DriveFolder;
 use xkyhold_wd_app::FolderState;
 use xkyhold_wd_app::scan::{self, Folder};
-use xkyhold_wd_app::{Repo, Settings, Target, What};
+use xkyhold_wd_app::{GoogleAccount, LocalLock, Repo, Settings, Target, What};
 use zeroize::Zeroizing;
 
 /// An error as the UI sees it: a kind to pick a sentence, and the raw text
@@ -88,6 +88,9 @@ struct AppState {
     scan_cancel: Mutex<Arc<AtomicBool>>,
     /// Stops waiting for the browser during a Google sign-in.
     signin_cancel: Mutex<Arc<AtomicBool>>,
+    /// The account being moved to, until a backup there is open: until then
+    /// the settings, the backup and the sign-in in use stay as they are.
+    switching: Mutex<Option<String>>,
 }
 
 impl AppState {
@@ -107,6 +110,19 @@ impl AppState {
 
     fn running(&self) -> Option<&'static str> {
         *self.job.lock().unwrap()
+    }
+
+    /// The settings to reach Google Drive with: those saved, or with the
+    /// account being moved to.
+    fn settings(&self, switching: bool) -> Res<Settings> {
+        let mut settings = Settings::load()?;
+        if switching {
+            let account = self.switching.lock().unwrap().clone();
+            settings.account = Some(
+                account.ok_or_else(|| Error::Session("not signed in to the new account".into()))?,
+            );
+        }
+        Ok(settings)
     }
 }
 
@@ -202,12 +218,17 @@ async fn open_saved(state: State<'_, AppState>) -> Res<bool> {
     Ok(opened)
 }
 
-#[tauri::command]
-async fn sign_in(app: AppHandle, state: State<'_, AppState>) -> Res<String> {
+/// Signs in through the browser, without keeping it yet: see
+/// [`xkyhold_wd_app::google_sign_in_as`]. `expect` is the account to suggest;
+/// without it Google lists the accounts.
+async fn browser_sign_in(app: AppHandle, state: &AppState, expect: Option<String>) -> Res<String> {
     let cancel = Arc::new(AtomicBool::new(false));
     *state.signin_cancel.lock().unwrap() = cancel.clone();
     blocking(move || {
-        let account = xkyhold_wd_app::google_sign_in_until(
+        Ok(xkyhold_wd_app::google_sign_in_as(
+            expect
+                .as_deref()
+                .map_or(GoogleAccount::Choose, GoogleAccount::Expect),
             &mut |url| {
                 let _ = app.emit("signin-url", url);
                 if !xkyhold_wd_app::open_in_browser(url) {
@@ -217,20 +238,67 @@ async fn sign_in(app: AppHandle, state: State<'_, AppState>) -> Res<String> {
                 }
             },
             &cancel,
-        )?;
-        Settings::update(|s| {
-            s.account = Some(account.clone());
-            Ok(())
-        })?;
-        Ok(account)
+        )?)
     })
     .await
 }
 
 #[tauri::command]
+async fn sign_in(app: AppHandle, state: State<'_, AppState>) -> Res<String> {
+    let expected = Settings::load()?.backup_account().map(str::to_owned);
+    let account = browser_sign_in(app, &state, expected.clone()).await?;
+    if expected.is_some_and(|e| !e.eq_ignore_ascii_case(&account)) {
+        xkyhold_wd_app::drop_sign_in(&account);
+        return Err(ui(
+            "other-account",
+            "signed in to another account than the backup's",
+        ));
+    }
+    Settings::update(|s| {
+        s.signed_in(&account);
+        Ok(())
+    })?;
+    xkyhold_wd_app::keep_sign_in(&account);
+    Ok(account)
+}
+
+/// Signs in to the account to move to. Nothing changes here until a backup
+/// there is created or opened with `switching`.
+#[tauri::command]
+async fn switch_sign_in(app: AppHandle, state: State<'_, AppState>) -> Res<String> {
+    if state.running().is_some() {
+        return Err(ui("working", "a job is running"));
+    }
+    if xkyhold_wd_app::running_here() {
+        return Err(Error::RunningHere.into());
+    }
+    let account = browser_sign_in(app, &state, None).await?;
+    let before = state.switching.lock().unwrap().replace(account.clone());
+    if let Some(before) = before.filter(|b| *b != account) {
+        drop_unused(&before)?;
+    }
+    Ok(account)
+}
+
+/// Stays with the account and the backup in use.
+#[tauri::command]
+async fn switch_cancel(state: State<'_, AppState>) -> Res<()> {
+    let account = state.switching.lock().unwrap().take();
+    account.map_or(Ok(()), |a| drop_unused(&a))
+}
+
+/// Forgets a sign-in made to move to `account`, unless it is the one in use.
+fn drop_unused(account: &str) -> Res<()> {
+    if Settings::load()?.account.as_deref() != Some(account) {
+        xkyhold_wd_app::drop_sign_in(account);
+    }
+    Ok(())
+}
+
+#[tauri::command]
 async fn sign_out(state: State<'_, AppState>) -> Res<()> {
     let settings = Settings::update(|s| {
-        if let Some(account) = s.account.take() {
+        if let Some(account) = s.sign_out() {
             xkyhold_wd_app::google_sign_out(&account)?;
         }
         Ok(())
@@ -243,10 +311,11 @@ async fn sign_out(state: State<'_, AppState>) -> Res<()> {
 }
 
 #[tauri::command]
-async fn drive_backups() -> Res<Vec<String>> {
-    blocking(|| {
+async fn drive_backups(state: State<'_, AppState>, switching: bool) -> Res<Vec<String>> {
+    let settings = state.settings(switching)?;
+    blocking(move || {
         Ok(DriveFolder::list_repositories(
-            &xkyhold_wd_app::drive_client(&Settings::load()?, None)?,
+            &xkyhold_wd_app::drive_client(&settings, None)?,
         )?)
     })
     .await
@@ -316,20 +385,57 @@ impl Secret {
 /// still works; only reminders and automatic backups with the window closed
 /// are missing.
 fn sync_task() {
-    // Development: a window on a test setup leaves the real task alone.
-    #[cfg(debug_assertions)]
-    if std::env::var_os("XKYHOLD_WD_NO_TASK").is_some() {
-        return;
-    }
     if let Err(e) = Settings::load().and_then(|s| xkyhold_wd_app::schedule::sync_task(&s)) {
         xkyhold_wd_app::log(&format!("the scheduled task could not be updated: {e}"));
     }
 }
 
-/// Records the backup as this computer's and keeps it open.
-fn adopt(state: &AppState, target: Target, session: Session, remember: bool) -> Res<()> {
+/// No automatic backup starts while this computer moves to another backup.
+fn hold_backups(switching: bool) -> Res<Option<LocalLock>> {
+    Ok(if switching {
+        Some(LocalLock::take()?)
+    } else {
+        None
+    })
+}
+
+/// Records the backup as this computer's and keeps it open. With
+/// `switching`, this is also the moment it moves to the other account.
+fn adopt(
+    state: &AppState,
+    target: Target,
+    session: Session,
+    remember: bool,
+    switching: bool,
+) -> Res<()> {
     let latest = xkyhold_wd_app::latest_of_this_computer(&session.repo)?;
+    let before = Settings::load()?;
+    let account = if switching {
+        state.settings(true)?.account
+    } else {
+        None
+    };
+    if let Some(account) = &account {
+        xkyhold_wd_app::keep_sign_in(account);
+    }
+    let mut kept = remember;
+    if remember && let Err(e) = xkyhold_wd_app::remember_key(&session.repo, true) {
+        // The backup works without it; the password is asked each time.
+        xkyhold_wd_app::log(&format!(
+            "could not keep the key in the Credential Manager: {e}"
+        ));
+        kept = false;
+    }
+    let unattended = kept && session.repo.writable();
     Settings::update(|s| {
+        if let Some(account) = &account {
+            s.signed_in(account);
+            s.last_problem = None;
+            // They need the key on this computer, and a backup to add to.
+            if !unattended {
+                s.automatic = "off".into();
+            }
+        }
         if s.repo_id.as_deref() != Some(&session.repo.config.repo_id) {
             s.last_backup = latest.as_ref().map(xkyhold_wd_app::last_backup);
             s.last_check = None;
@@ -345,11 +451,23 @@ fn adopt(state: &AppState, target: Target, session: Session, remember: bool) -> 
         Ok(())
     })?;
     sync_task();
-    if remember && let Err(e) = xkyhold_wd_app::remember_key(&session.repo, true) {
-        // The backup works without it; the password is asked each time.
-        xkyhold_wd_app::log(&format!(
-            "could not keep the key in the Credential Manager: {e}"
-        ));
+    if account.is_some() {
+        *state.switching.lock().unwrap() = None;
+        // Nothing here uses the account and the key left behind any more.
+        let left = before.account.filter(|b| Some(b) != account.as_ref());
+        let key = before
+            .repo_id
+            .filter(|id| *id != session.repo.config.repo_id);
+        for done in [
+            left.map(|a| xkyhold_wd_app::google_sign_out(&a)),
+            key.map(|id| xkyhold_wd_app::forget_key(&id)),
+        ] {
+            if let Some(Err(e)) = done {
+                xkyhold_wd_app::log(&format!(
+                    "the account left behind was not fully forgotten: {e}"
+                ));
+            }
+        }
     }
     *state.session()? = Some(session);
     Ok(())
@@ -362,10 +480,12 @@ async fn create_backup(
     target: Target,
     password: String,
     remember: bool,
+    switching: bool,
 ) -> Res<String> {
+    let _held = hold_backups(switching)?;
     let t = target.clone();
+    let settings = state.settings(switching)?;
     let (session, recovery) = blocking(move || {
-        let settings = Settings::load()?;
         match &t {
             Target::Drive { name } => {
                 let existing = DriveFolder::list_repositories(&xkyhold_wd_app::drive_client(
@@ -402,7 +522,7 @@ async fn create_backup(
         ))
     })
     .await?;
-    adopt(&state, target, session, remember)?;
+    adopt(&state, target, session, remember, switching)?;
     Ok(recovery)
 }
 
@@ -414,10 +534,12 @@ async fn connect_backup(
     target: Target,
     secret: Secret,
     remember: bool,
+    switching: bool,
 ) -> Res<bool> {
+    let _held = hold_backups(switching)?;
     let t = target.clone();
+    let settings = state.settings(switching)?;
     let session = blocking(move || {
-        let settings = Settings::load()?;
         let (dest, repo_path) = xkyhold_wd_app::destination(&t, &settings, None)?;
         let repo = xkyhold_wd_app::open_with(dest.clone(), &secret.credential()?)?;
         Ok(Session {
@@ -428,7 +550,7 @@ async fn connect_backup(
     })
     .await?;
     let writable = session.repo.writable();
-    adopt(&state, target, session, remember)?;
+    adopt(&state, target, session, remember, switching)?;
     Ok(writable)
 }
 
@@ -438,7 +560,7 @@ async fn unlock(state: State<'_, AppState>, secret: Secret, remember: bool) -> R
     let target = Settings::load()?
         .backup
         .ok_or_else(|| ui("usage", "no backup set up"))?;
-    connect_backup(state, target, secret, remember)
+    connect_backup(state, target, secret, remember, false)
         .await
         .map(|_| ())
 }
@@ -1123,6 +1245,24 @@ async fn open_issues() -> Res<()> {
     Ok(xkyhold_wd_app::open_path(&xkyhold_wd_app::issues_path()?)?)
 }
 
+/// The technical details of a problem report, as they would be sent.
+#[tauri::command]
+async fn report_details(language: String) -> Res<String> {
+    blocking(move || {
+        Ok(xkyhold_wd_app::report::details(
+            env!("CARGO_PKG_VERSION"),
+            &language,
+        ))
+    })
+    .await
+}
+
+/// Opens Gmail or the mail program with a problem report; the person sends it.
+#[tauri::command]
+async fn report_email(gmail: bool, subject: String, body: String) -> Res<()> {
+    Ok(xkyhold_wd_app::report::open_email(gmail, &subject, &body)?)
+}
+
 /// The window may close; when a job runs it asks first.
 #[tauri::command]
 fn close_now(app: AppHandle) {
@@ -1148,6 +1288,8 @@ pub fn run() {
             status,
             open_saved,
             sign_in,
+            switch_sign_in,
+            switch_cancel,
             sign_out,
             cancel_sign_in,
             drive_backups,
@@ -1173,6 +1315,8 @@ pub fn run() {
             count_sizes,
             open_folder,
             open_issues,
+            report_details,
+            report_email,
             close_now,
         ]);
     #[cfg(debug_assertions)]
@@ -1208,5 +1352,118 @@ mod tests {
         assert!(starts_with_folded(home, Path::new(r"C:\Users\ANA\")));
         assert!(!starts_with_folded(home, Path::new(r"C:\Users\an")));
         assert!(!starts_with_folded(home, Path::new(r"D:\Backup")));
+    }
+
+    /// Settings live in the home folder, so the test itself runs in another
+    /// process, with a user folder, settings and a lock of its own.
+    #[test]
+    fn moves_to_another_account_only_at_the_end() {
+        let home = tempfile::tempdir().unwrap();
+        let ran = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "tests::moving_accounts",
+                "--ignored",
+                "--nocapture",
+            ])
+            .env("USERPROFILE", home.path())
+            .env("APPDATA", home.path().join("Roaming"))
+            .env("LOCALAPPDATA", home.path().join("Local"))
+            .env("XKYHOLD_WD_NO_TASK", "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&ran.stdout);
+        assert!(
+            ran.status.success() && said.contains("1 passed"),
+            "{said}{}",
+            String::from_utf8_lossy(&ran.stderr)
+        );
+    }
+
+    /// A new backup in a folder, standing in for one in an account's Drive.
+    fn backup(name: &str) -> Session {
+        let folder = Target::Local {
+            path: xkyhold_wd_app::home().unwrap().join(name),
+        };
+        let (dest, _) =
+            xkyhold_wd_app::new_destination(&folder, &Settings::default(), None).unwrap();
+        let options = xkyhold_wd_app::cache_options();
+        let (repo, _) = Repository::create(
+            dest.clone(),
+            "a password",
+            DEFAULT_ARGON2,
+            now_iso(),
+            options,
+        )
+        .unwrap();
+        Session {
+            repo,
+            dest,
+            repo_path: None,
+        }
+    }
+
+    #[test]
+    #[ignore = "run by moves_to_another_account_only_at_the_end"]
+    fn moving_accounts() {
+        assert!(
+            std::env::var_os("XKYHOLD_WD_NO_TASK").is_some(),
+            "not on a real home folder"
+        );
+        let drive = |name: &str| Target::Drive { name: name.into() };
+        let state = AppState::default();
+        let first = backup("first");
+        let first_id = first.repo.config.repo_id.clone();
+        Settings::update(|s| {
+            s.signed_in("ana@example.com");
+            s.what.leave_out = vec!["Videos".into()];
+            Ok(())
+        })
+        .unwrap();
+        adopt(&state, drive("one"), first, false, false).unwrap();
+        let before = Settings::update(|s| {
+            s.automatic = "daily".into();
+            s.last_check = Some(xkyhold_wd_app::LastCheck {
+                time: now_iso(),
+                ok: true,
+                full: true,
+                newest_ok: true,
+            });
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(before.repo_id.as_deref(), Some(first_id.as_str()));
+
+        // Not signed in to another account: nothing to reach it with.
+        assert_eq!(state.settings(true).unwrap_err().kind, "session");
+        // Signed in: only what is asked for the move uses that account.
+        *state.switching.lock().unwrap() = Some("rui@example.com".into());
+        assert_eq!(
+            state.settings(true).unwrap().account.as_deref(),
+            Some("rui@example.com")
+        );
+        assert_eq!(state.settings(false).unwrap(), before);
+        assert_eq!(Settings::load().unwrap(), before);
+
+        // While a backup runs on this computer the move has to wait.
+        let running = LocalLock::take().unwrap();
+        assert_eq!(hold_backups(true).err().unwrap().kind, "running-here");
+        assert!(hold_backups(false).unwrap().is_none());
+        drop(running);
+
+        let second = backup("second");
+        let second_id = second.repo.config.repo_id.clone();
+        // Its key is not kept: the Credential Manager is this computer's own.
+        adopt(&state, drive("two"), second, false, true).unwrap();
+        let after = Settings::load().unwrap();
+        assert_eq!(after.account.as_deref(), Some("rui@example.com"));
+        assert_eq!(after.backup, Some(drive("two")));
+        assert_eq!(after.repo_id, Some(second_id));
+        assert_eq!((after.last_backup, after.last_check), (None, None));
+        // The choices stay, but nothing here can open this one unattended.
+        assert_eq!(after.what, before.what);
+        assert_eq!(after.automatic, "off");
+        assert!(state.switching.lock().unwrap().is_none());
+        assert!(state.session().unwrap().is_some());
     }
 }

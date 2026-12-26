@@ -3,6 +3,7 @@
 //! with the Credential Manager or a password, and running a backup end to
 //! end. The Windows counterpart of XkyHold-lx's `xkyhold-app`.
 
+pub mod report;
 pub mod scan;
 pub mod schedule;
 pub mod settings;
@@ -28,8 +29,10 @@ use xkyhold_core::tree::{Entry, EntryKind};
 use xkyhold_core::{Error, Result};
 use xkyhold_dest_drive::{Client, Drive, DriveFolder, Http, RefreshingTokens, Ureq};
 use xkyhold_dest_local::LocalFolder;
-use xkyhold_secrets::{MemorySecrets, SecretStore, SystemKeyring, google_refresh, repo_key};
+use xkyhold_secrets::{MemorySecrets, SecretStore, SystemKeyring, repo_key};
 use zeroize::Zeroizing;
+
+pub use xkyhold_dest_drive::Account as GoogleAccount;
 
 pub use settings::{LastBackup, LastCheck, Settings, Target, What};
 
@@ -158,13 +161,13 @@ pub fn drive_client(settings: &Settings, limit_kb: Option<u64>) -> Result<Drive>
         .as_deref()
         .ok_or_else(|| Error::Session("not connected to Google Drive".into()))?;
     let key = google_refresh(account);
-    let kept = match secrets() {
-        Ok(store) => store.get(&key).map_err(credential_manager)?,
-        Err(_) => None,
+    // A sign-in of this run is newer than what the Credential Manager holds.
+    let refresh = match (session_secrets().get(&key).ok().flatten(), secrets()) {
+        (Some(refresh), _) => Some(refresh),
+        (None, Ok(store)) => store.get(&key).map_err(credential_manager)?,
+        (None, Err(_)) => None,
     };
-    let refresh = kept
-        .or_else(|| session_secrets().get(&key).ok().flatten())
-        .ok_or_else(|| Error::Session("not connected to Google Drive".into()))?;
+    let refresh = refresh.ok_or_else(|| Error::Session("not connected to Google Drive".into()))?;
     let refresh =
         String::from_utf8(refresh).map_err(|_| Error::Session("sign in to Google again".into()))?;
     let http: Arc<dyn Http> = Arc::new(Ureq::default());
@@ -190,14 +193,22 @@ pub fn open_in_browser(url: &str) -> bool {
 /// Credential Manager (in memory for this run when that fails) and returns
 /// the account's email address. `show` gets the sign-in address.
 pub fn google_sign_in(show: &mut dyn FnMut(&str)) -> Result<String> {
-    google_sign_in_until(show, &AtomicBool::new(false))
+    let account = google_sign_in_as(GoogleAccount::Any, show, &AtomicBool::new(false))?;
+    keep_sign_in(&account);
+    Ok(account)
 }
 
-/// [`google_sign_in`] that stops waiting for the browser once `cancel` is set.
-pub fn google_sign_in_until(show: &mut dyn FnMut(&str), cancel: &AtomicBool) -> Result<String> {
+/// Signs in for `who` and returns the account. It stops waiting for the
+/// browser once `cancel` is set. The sign-in lasts while this program runs,
+/// until [`keep_sign_in`] or [`drop_sign_in`].
+pub fn google_sign_in_as(
+    who: GoogleAccount,
+    show: &mut dyn FnMut(&str),
+    cancel: &AtomicBool,
+) -> Result<String> {
     let client = client()?;
     let http = Ureq::default();
-    let signed = xkyhold_dest_drive::sign_in_until(&http, &client, show, cancel)?;
+    let signed = xkyhold_dest_drive::sign_in_as(&http, &client, who, show, cancel)?;
     let http: Arc<dyn Http> = Arc::new(http);
     let tokens = Arc::new(RefreshingTokens::new(
         http.clone(),
@@ -205,15 +216,26 @@ pub fn google_sign_in_until(show: &mut dyn FnMut(&str), cancel: &AtomicBool) -> 
         signed.refresh.clone(),
     ));
     let account = Drive::new(http, tokens).about_email()?;
-    let key = google_refresh(&account);
-    if let Err(e) = secrets().and_then(|s| {
-        s.set(&key, signed.refresh.as_bytes())
-            .map_err(credential_manager)
-    }) {
-        log(&format!("Google session kept in memory only: {e}"));
-        let _ = session_secrets().set(&key, signed.refresh.as_bytes());
-    }
+    let _ = session_secrets().set(&google_refresh(&account), signed.refresh.as_bytes());
     Ok(account)
+}
+
+/// Moves a sign-in of this run to the Credential Manager.
+pub fn keep_sign_in(account: &str) {
+    let key = google_refresh(account);
+    let Some(refresh) = session_secrets().get(&key).ok().flatten() else {
+        return;
+    };
+    match secrets().and_then(|s| s.set(&key, &refresh).map_err(credential_manager)) {
+        Ok(()) => drop_sign_in(account),
+        // It lasts while this program runs.
+        Err(e) => log(&format!("Google session kept in memory only: {e}")),
+    }
+}
+
+/// Forgets a sign-in of this run that was not kept.
+pub fn drop_sign_in(account: &str) {
+    let _ = session_secrets().delete(&google_refresh(account));
 }
 
 pub fn google_sign_out(account: &str) -> Result<()> {
@@ -223,6 +245,17 @@ pub fn google_sign_out(account: &str) -> Result<()> {
         Ok(store) => store.delete(&key).map_err(credential_manager),
         Err(_) => Ok(()),
     }
+}
+
+/// The name a Google sign-in is kept under.
+fn google_refresh(account: &str) -> String {
+    let key = xkyhold_secrets::google_refresh(account);
+    // Development: a test window leaves the installed app's sign-in alone.
+    #[cfg(debug_assertions)]
+    if let Ok(apart) = std::env::var("XKYHOLD_WD_SIGN_INS_APART") {
+        return format!("{key}:{apart}");
+    }
+    key
 }
 
 /// Secrets for this run only, when the Credential Manager cannot be used.

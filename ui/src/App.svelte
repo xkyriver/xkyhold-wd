@@ -5,8 +5,10 @@
   import { api } from './lib/api'
   import { app, backupNow, signIn, start, stopJob } from './state/app.svelte'
   import type { View } from './state/app.svelte'
+  import AccountMenu from './ui/AccountMenu.svelte'
   import Home from './ui/Home.svelte'
   import Loading from './ui/Loading.svelte'
+  import Report from './ui/Report.svelte'
   import Restore from './ui/Restore.svelte'
   import Settings from './ui/Settings.svelte'
   import Wizard from './ui/Wizard.svelte'
@@ -21,6 +23,8 @@
   // The wizard stays up until it says it is done: the backup counts as set
   // up as soon as it is created, but the recovery key still has to be shown.
   let inWizard = $state(false)
+  /** The wizard is up to move to another Google account. */
+  let switching = $state(false)
   void start()
   $effect(() => {
     if (app.ready && app.status && !app.status.configured) inWizard = true
@@ -28,7 +32,7 @@
 
   function finishWizard(view: View) {
     app.view = view
-    inWizard = false
+    inWizard = switching = false
   }
 
   // A backup is never started for the user: when one is due they are told,
@@ -60,6 +64,9 @@
           </button>
         {/each}
       </nav>
+      <AccountMenu change={() => (inWizard = switching = true)} />
+    {:else if app.switching}
+      <span class="moving" title={app.switching}>{app.switching}</span>
     {/if}
   </header>
 
@@ -83,13 +90,15 @@
         <Loading />
       {/if}
     {:else if inWizard}
-      <Wizard done={finishWizard} />
+      <Wizard done={finishWizard} {switching} />
     {:else}
       {#if app.error}
         <div class="banner warn" role="alert">
           <span>{app.error}</span>
           {#if app.expired}
             <button class="btn" onclick={signIn}>{t('Sign in again')}</button>
+          {:else}
+            <button class="link" onclick={() => (app.reporting = true)}>{t('Report a problem')}</button>
           {/if}
           <button class="link" onclick={() => (app.error = null)}>{t('Dismiss')}</button>
         </div>
@@ -148,11 +157,16 @@
 
   <footer class="footer">
     <span>XkyHold-wd v{app.status?.version ?? ''} <span class="credit">by xkyriver on xion</span></span>
+    <button class="link" onclick={() => (app.reporting = true)}>{t('Report a problem')}</button>
     {#if app.job && app.view !== 'home' && app.job.kind === 'backup'}
       <span>{t('Backing up…')} {formatBytes(app.job.bytes)}</span>
     {/if}
   </footer>
 </div>
+
+{#if app.reporting}
+  <Report close={() => (app.reporting = false)} />
+{/if}
 
 <style>
   .details {

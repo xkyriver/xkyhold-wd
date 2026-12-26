@@ -1,0 +1,343 @@
+//! "Report a problem": the report goes by email, sent by the person from
+//! Gmail or their own mail program. The technical details never have names or paths
+//! of files, the account, the backup's name, or anything of the password
+//! and keys. The log has some of those, so only the kind and the time of
+//! each error are taken from it, and only for the kinds listed here.
+
+use std::io::{Read, Seek, SeekFrom};
+use std::process::Command;
+
+use xkyhold_core::{Error, Result};
+
+use crate::schedule::hidden;
+use crate::{Settings, Target, app_dir, open_in_browser};
+
+pub const SUPPORT: &str = "support@xkyhold.xkyriver.com";
+
+/// How much of the end of the log is looked at.
+const LOG_TAIL: u64 = 256 * 1024;
+const MAX_PROBLEMS: usize = 10;
+
+/// The kinds of error a log line may start with (`UiError` in the window,
+/// `Error::kind` in the engine).
+const KINDS: &[&str] = &[
+    "busy",
+    "corrupt",
+    "disk-full",
+    "drive-missing",
+    "exists",
+    "format",
+    "io",
+    "keyring",
+    "locked",
+    "missing-blob",
+    "needs-key",
+    "network",
+    "no-chosen",
+    "no-client",
+    "no-permission",
+    "not-empty",
+    "not-found",
+    "other",
+    "other-account",
+    "outside-home",
+    "read",
+    "read-only",
+    "refused",
+    "root",
+    "running-here",
+    "scheduler",
+    "session",
+    "settings",
+    "usage",
+    "working",
+    "wrong-key",
+];
+
+/// Other lines worth knowing about, and what the report says for each.
+const LINES: &[(&str, &str)] = &[
+    ("automatic backup failed: ", "automatic backup failed"),
+    ("chosen but ", "chosen folders not saved"),
+    ("config.toml: ", "settings file not read"),
+    (
+        "could not keep the key in the Credential Manager",
+        "key not kept in the Credential Manager",
+    ),
+    (
+        "could not repair before the backup",
+        "repair before a backup failed",
+    ),
+    (
+        "Google session kept in memory only",
+        "sign-in not kept in the Credential Manager",
+    ),
+    ("link not restored", "link not restored"),
+    ("notification not shown", "notification not shown"),
+    ("not restored: ", "file not restored"),
+    ("removing old backups failed", "removing old backups failed"),
+    ("scheduled run: ", "scheduled run failed"),
+    ("the browser did not open", "browser not opened"),
+    (
+        "the list of items not stored could not be written",
+        "list of items not stored not written",
+    ),
+    (
+        "the notification name could not be registered",
+        "notification name not registered",
+    ),
+    (
+        "the scheduled task could not be updated",
+        "scheduled task not updated",
+    ),
+];
+
+/// What a log line is about, in words of this file only.
+fn problem(line: &str) -> Option<String> {
+    for (start, what) in LINES {
+        if let Some(rest) = line.strip_prefix(start) {
+            // "automatic backup failed: network (…)": its kind too.
+            let kind = rest.split(' ').next().unwrap_or("");
+            return Some(match *start {
+                "automatic backup failed: " if KINDS.contains(&kind) => format!("{what}: {kind}"),
+                _ => (*what).into(),
+            });
+        }
+    }
+    let kind = line.split_once(": ")?.0;
+    KINDS.contains(&kind).then(|| kind.into())
+}
+
+/// The last problems of a log, repeats joined, as lines of the report.
+fn problems(log: &str) -> Vec<String> {
+    let mut found: Vec<(&str, String, u32)> = Vec::new();
+    for line in log.lines() {
+        // "[2026-12-26T16:06:54.436Z] text": anything else, such as the
+        // rest of an error of several lines, is left out.
+        let Some((time, text)) = line.strip_prefix('[').and_then(|l| l.split_once("] ")) else {
+            continue;
+        };
+        if time.len() != 24
+            || !time
+                .bytes()
+                .all(|b| b.is_ascii_digit() || b"-:.TZ".contains(&b))
+        {
+            continue;
+        }
+        let Some(what) = problem(text) else { continue };
+        match found.last_mut() {
+            Some(last) if last.1 == what => (last.0, last.2) = (time, last.2 + 1),
+            _ => found.push((time, what, 1)),
+        }
+    }
+    let skip = found.len().saturating_sub(MAX_PROBLEMS);
+    found[skip..]
+        .iter()
+        .map(|(time, what, times)| {
+            let again = if *times > 1 {
+                format!(" ({times} times)")
+            } else {
+                String::new()
+            };
+            format!("- {}Z {what}{again}", &time[..16])
+        })
+        .collect()
+}
+
+fn log_tail() -> String {
+    let read = || -> Option<String> {
+        let mut file =
+            std::fs::File::open(app_dir("LOCALAPPDATA").ok()?.join("xkyhold-wd.log")).ok()?;
+        let len = file.metadata().ok()?.len();
+        file.seek(SeekFrom::Start(len.saturating_sub(LOG_TAIL)))
+            .ok()?;
+        let mut bytes = Vec::new();
+        file.take(LOG_TAIL).read_to_end(&mut bytes).ok()?;
+        Some(String::from_utf8_lossy(&bytes).into_owned())
+    };
+    read().unwrap_or_default()
+}
+
+/// The version of Windows, such as "Windows 11 24H2 (build 26100)".
+fn system() -> String {
+    let query = hidden(Command::new("reg").args([
+        "query",
+        r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion",
+    ]))
+    .output();
+    windows_version(&query.map_or_else(
+        |_| String::new(),
+        |o| String::from_utf8_lossy(&o.stdout).into_owned(),
+    ))
+}
+
+fn windows_version(registry: &str) -> String {
+    let value = |name: &str| {
+        registry.lines().find_map(|l| {
+            let mut words = l.split_whitespace();
+            (words.next() == Some(name) && words.next() == Some("REG_SZ"))
+                .then(|| words.next().unwrap_or("").to_owned())
+        })
+    };
+    let Some(build) = value("CurrentBuild").and_then(|b| b.parse::<u32>().ok()) else {
+        return "Windows".into();
+    };
+    // Windows 11 still calls itself Windows 10 in the registry.
+    let name = if build >= 22000 { "11" } else { "10" };
+    let release = value("DisplayVersion").map_or_else(String::new, |v| format!(" {v}"));
+    format!("Windows {name}{release} (build {build})")
+}
+
+/// The technical details, in English whatever the language, exactly as
+/// they are sent.
+pub fn details(version: &str, language: &str) -> String {
+    let settings = Settings::load().ok();
+    let backup = match settings.as_ref().map(|s| &s.backup) {
+        None => "settings file not read",
+        Some(None) => "not set up",
+        Some(Some(Target::Drive { .. })) => "Google Drive",
+        Some(Some(Target::Local { .. })) => "local folder",
+    };
+    let mut lines = vec![
+        format!("XkyHold-wd {version}"),
+        format!("System: {}", system()),
+        format!("Language: {language}"),
+        format!("Backup: {backup}"),
+    ];
+    if let Some(s) = &settings {
+        let automatic = ["off", "hourly", "daily", "weekly"]
+            .into_iter()
+            .find(|a| *a == s.automatic);
+        lines.push(format!(
+            "Automatic backup: {}",
+            automatic.unwrap_or("other")
+        ));
+    }
+    let problems = problems(&log_tail());
+    lines.push(if problems.is_empty() {
+        "Recent errors: none".into()
+    } else {
+        "Recent errors:".into()
+    });
+    lines.extend(problems);
+    lines.join("\n")
+}
+
+fn encode(text: &str) -> String {
+    text.bytes().fold(String::new(), |mut out, b| {
+        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+        out
+    })
+}
+
+/// The address that opens the mail program with the report written.
+fn mailto(subject: &str, body: &str) -> String {
+    // Mail programs expect CRLF between lines (RFC 6068).
+    let body = body.replace("\r\n", "\n").replace('\n', "\r\n");
+    format!(
+        "mailto:{SUPPORT}?subject={}&body={}",
+        encode(subject),
+        encode(&body)
+    )
+}
+
+/// The address of a new Gmail message with the report written.
+fn gmail(subject: &str, body: &str) -> String {
+    let (to, subject, body) = (encode(SUPPORT), encode(subject), encode(body));
+    format!("https://mail.google.com/mail/?view=cm&fs=1&to={to}&su={subject}&body={body}")
+}
+
+/// Opens the report as a new message, in Gmail in the browser or in the
+/// person's mail program. They send it.
+pub fn open_email(in_gmail: bool, subject: &str, body: &str) -> Result<()> {
+    let url = if in_gmail {
+        gmail(subject, body)
+    } else {
+        mailto(subject, body)
+    };
+    if open_in_browser(&url) {
+        return Ok(());
+    }
+    Err(Error::Usage("Windows did not open the address".into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nothing_personal_leaves_the_log() {
+        let log = "\
+[2026-12-26T10:00:00.000Z] read: C:\\Users\\ana\\Taxes\\secret.pdf: permission denied
+[2026-12-26T10:01:00.000Z] chosen but gone: Secret plans | Photos
+[2026-12-26T10:02:00.000Z] 4 could not be read: Documents/secret.txt
+[2026-12-26T10:03:00.000Z] not restored: secret.txt: exists
+[2026-12-26T10:04:00.000Z] secret-name: something
+and a second line: C:\\Users\\ana\\secret
+[secret folder] read: x
+[2026-12-26T10:05:00.000Z] automatic backup failed: network (secret.example.com)
+[2026-12-26T10:06:00.000Z] automatic backup failed: secret (x)
+[2026-12-26T10:07:00.000Z] other-account: ana@example.com";
+        let found = problems(log);
+        assert_eq!(
+            found,
+            [
+                "- 2026-12-26T10:00Z read",
+                "- 2026-12-26T10:01Z chosen folders not saved",
+                "- 2026-12-26T10:03Z file not restored",
+                "- 2026-12-26T10:05Z automatic backup failed: network",
+                "- 2026-12-26T10:06Z automatic backup failed",
+                "- 2026-12-26T10:07Z other-account",
+            ]
+        );
+    }
+
+    #[test]
+    fn repeats_are_joined_and_only_the_last_ten_stay() {
+        let line =
+            |minute: usize, text: &str| format!("[2026-12-26T10:{minute:02}:00.000Z] {text}\n");
+        let busy: String = (0..5).map(|m| line(m, "busy: a job is running")).collect();
+        assert_eq!(problems(&busy), ["- 2026-12-26T10:04Z busy (5 times)"]);
+        let many: String = (0..30)
+            .map(|m| line(m, if m % 2 == 0 { "network: x" } else { "io: y" }))
+            .collect();
+        let found = problems(&many);
+        assert_eq!(found.len(), 10);
+        assert_eq!(found[9], "- 2026-12-26T10:29Z io");
+        assert!(problems(&line(1, "aborted: cancelled")).is_empty());
+    }
+
+    #[test]
+    fn names_the_version_of_windows() {
+        let registry = |build: &str| {
+            format!(
+                "\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\r\n    ProductName    REG_SZ    Windows 10 Pro\r\n    DisplayVersion    REG_SZ    24H2\r\n    CurrentBuild    REG_SZ    {build}\r\n    RegisteredOwner    REG_SZ    ana@example.com\r\n"
+            )
+        };
+        assert_eq!(
+            windows_version(&registry("26100")),
+            "Windows 11 24H2 (build 26100)"
+        );
+        assert_eq!(
+            windows_version(&registry("19045")),
+            "Windows 10 24H2 (build 19045)"
+        );
+        assert_eq!(windows_version(""), "Windows");
+    }
+
+    #[test]
+    fn the_email_is_one_encoded_address() {
+        let url = mailto("XkyHold-wd 1: a", "Não & sim\n?cc=x@y.z");
+        assert_eq!(
+            url,
+            "mailto:support@xkyhold.xkyriver.com?subject=XkyHold-wd%201%3A%20a&body=N%C3%A3o%20%26%20sim%0D%0A%3Fcc%3Dx%40y.z"
+        );
+        assert_eq!(
+            gmail("a & b", "é\n&to=x"),
+            "https://mail.google.com/mail/?view=cm&fs=1&to=support%40xkyhold.xkyriver.com&su=a%20%26%20b&body=%C3%A9%0A%26to%3Dx"
+        );
+    }
+}

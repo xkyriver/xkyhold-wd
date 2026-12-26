@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- The top of the window always shows the Google account your backup is in, or
+  its folder. Clicking the account lets you sign out or move to another one.
+- "Change account…" signs in to another Google account and opens a backup
+  there, or starts a new one. Until that is done nothing changes, so you can
+  stop halfway and stay with the account and the backup you have.
+- Signing in again with an account other than the one your backup is in says
+  so, instead of the backup seeming to be gone.
+- "Report a problem", in Settings and at the bottom of the window, prepares an
+  email that you send yourself, in Gmail or another email app. Its technical
+  details can be read first and left out, and never have names of files, your
+  account or your password.
+
 ## 1.0.5 — 2026-12-26
 
 - Home answers first: how your files are, when the last backup was and the
