@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Home answers first: how your files are, when the last backup was and the
+  button for a new one. Where the backup is, automatic backups and the check
+  are lines below that open their page in Settings.
+- Restore lists the backups by month, with the latest first. The number
+  selected, where they go and the Restore button stay in sight, however long
+  the folder is; hidden files are one click away.
+- With a backup in Google Drive, the app is ready much sooner and Restore
+  shows the list much sooner. Home shows how your files are at once, while
+  the backup is still opening.
+- When something takes a while to load, a spinner and turning words show that
+  the app is working.
+
 ## 1.0.4 — 2026-12-26
 
 - Settings is now one short list, with what each thing is set to. What to

@@ -608,7 +608,7 @@ async fn snapshots(state: State<'_, AppState>) -> Res<Vec<SnapInfo>> {
         .as_ref()
         .ok_or_else(|| ui("locked", "the backup is not open"))?;
     let home = xkyhold_wd_app::home()?;
-    let list = session.repo.list_snapshots()?;
+    let list = session.repo.known_snapshots()?;
     Ok(list
         .into_iter()
         .rev()
@@ -644,6 +644,8 @@ struct EntryInfo {
     kind: &'static str,
     size: u64,
     mtime: Option<i64>,
+    /// Hidden in File Explorer, or by its name as on Linux.
+    hidden: bool,
 }
 
 fn decode_path(path: &[String]) -> Res<Vec<Vec<u8>>> {
@@ -653,7 +655,7 @@ fn decode_path(path: &[String]) -> Res<Vec<Vec<u8>>> {
 }
 
 fn find_snapshot(repo: &Repo, id: &str) -> Res<Snapshot> {
-    Ok(xkyhold_wd_app::pick(repo, id)?)
+    Ok(repo.known_snapshot(id)?)
 }
 
 #[tauri::command]
@@ -679,7 +681,9 @@ async fn entries(
                 EntryKind::Symlink { .. } => ("symlink", 0),
                 EntryKind::Unknown(_) => ("unknown", 0),
             };
+            let marked = |a: &Vec<String>| a.iter().any(|a| a == "hidden");
             EntryInfo {
+                hidden: e.name.starts_with(b".") || e.meta.win_attrs.as_ref().is_some_and(marked),
                 id: to_base64(&e.name),
                 name: e.display_name(),
                 kind,

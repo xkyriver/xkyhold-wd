@@ -89,6 +89,8 @@ export interface EntryInfo {
   kind: 'file' | 'dir' | 'mount' | 'symlink' | 'unknown'
   size: number
   mtime: number | null
+  /** Hidden in File Explorer, or by its name. */
+  hidden: boolean
 }
 
 export interface FolderInfo {

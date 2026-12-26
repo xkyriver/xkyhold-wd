@@ -4,9 +4,9 @@
   import { tick, untrack } from 'svelte'
   import { api } from '../lib/api'
   import type { Settings } from '../lib/api'
-  import { formatWhen, LANGUAGES, t } from '../lib/i18n.svelte'
+  import { LANGUAGES, t } from '../lib/i18n.svelte'
   import { KEEP_CHOICES, REMINDER_CHOICES } from '../lib/reminder'
-  import { app, saveSettings } from '../state/app.svelte'
+  import { app, checkSummary, saveSettings } from '../state/app.svelte'
   import type { Page } from '../state/app.svelte'
   import Icon from './Icon.svelte'
   import Row from './Row.svelte'
@@ -56,15 +56,6 @@
       return leave_out.length + presets.length + patterns.length > 0 ? t('Whole user folder, except what you left out') : t('Whole user folder')
     return only.length > 3 ? t('{names} and {n} more', { names: windowsPaths(only.slice(0, 3)), n: only.length - 3 }) : windowsPaths(only)
   })
-  const checkValue = $derived(
-    app.job?.kind === 'check'
-      ? t('Checking…')
-      : !app.lastCheck
-        ? ''
-        : app.lastCheck.ok
-          ? t('{when}, no problems', { when: formatWhen(app.lastCheck.time) })
-          : t('{when}, problems found', { when: formatWhen(app.lastCheck.time) }),
-  )
 
   // To the top and the title on opening a page; back to its line after.
   let before: Page | null = null
@@ -144,7 +135,7 @@
         icon="shield"
         id="line-check"
         label={t('Check backup')}
-        value={checkValue}
+        value={checkSummary()}
         warn={!!app.lastCheck && !app.lastCheck.ok && app.job?.kind !== 'check'}
         open={() => (app.page = 'check')}
       />
@@ -203,33 +194,6 @@
 {/if}
 
 <style>
-  .head {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-  }
-
-  .back {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    margin-left: -5px;
-    padding: 4px 8px 4px 0;
-    font: inherit;
-    font-size: 0.9375rem;
-    color: var(--accent);
-    background: none;
-    border: 0;
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-  }
-
-  .back:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
   h1:focus {
     outline: none;
   }

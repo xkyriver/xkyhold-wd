@@ -4,7 +4,7 @@
 import { api, on } from '../lib/api'
 import type { JobDone, Secret, Settings, Status, UiError } from '../lib/api'
 import { formatBytes } from '../lib/format'
-import { applyLanguage, fileCount, t } from '../lib/i18n.svelte'
+import { applyLanguage, fileCount, formatWhen, t } from '../lib/i18n.svelte'
 
 /** The shortest password a backup accepts. */
 export const MIN_PASSWORD = 8
@@ -50,7 +50,7 @@ export const app = $state({
   /** Bumped after each backup, restore or check, for screens to reload. */
   generation: 0,
   /** The result of the last check, also shown next to the Check buttons. */
-  lastCheck: null as { ok: boolean; text: string; time: string } | null,
+  lastCheck: null as { ok: boolean; text: string; time: string; newestOk?: boolean } | null,
 })
 
 export const settings = (): Settings | undefined => app.status?.settings
@@ -335,7 +335,7 @@ function finished(done: JobDone): void {
     app.error = s.newest_ok
       ? t('Your latest backup is complete, but an older one lost data that this computer no longer has.')
       : t('Part of this backup is damaged or missing. Make a new backup now so that your files are saved again.')
-    app.lastCheck = { ok: false, text: app.error, time: new Date().toISOString() }
+    app.lastCheck = { ok: false, text: app.error, time: new Date().toISOString(), newestOk: !!s.newest_ok }
   }
   void refresh()
 }
@@ -362,4 +362,14 @@ export async function start(): Promise<void> {
   setInterval(() => {
     if (!app.job) void refresh().catch(() => {})
   }, 20_000)
+}
+
+/** The last check since the window opened, in one line, for lists. */
+export function checkSummary(): string {
+  const last = app.lastCheck
+  if (app.job?.kind === 'check') return t('Checking…')
+  if (!last) return ''
+  const when = formatWhen(last.time)
+  if (last.ok) return t('{when}, no problems', { when })
+  return last.newestOk ? t('{when}, an older backup lost data', { when }) : t('{when}, problems found', { when })
 }

@@ -170,7 +170,6 @@ export const ptPT: Record<string, string> = {
   'Keep both: put the restored copy next to it': 'Manter os dois: pôr a cópia restaurada ao lado',
   'Skip: leave what is there': 'Saltar: deixar o que lá está',
   'Replace it with the backup’s version': 'Substituir pela versão da cópia',
-  'Restore {n}': 'Restaurar {n}',
   'Restored files keep their dates and their read-only and hidden marks.': 'Os ficheiros restaurados mantêm as datas e as marcas de só de leitura e de oculto.',
   'Check backup': 'Verificar a cópia',
   'Full check': 'Verificação completa',
@@ -204,10 +203,7 @@ export const ptPT: Record<string, string> = {
   'Choose a folder outside your user folder, such as one on another disk.': 'Escolhe uma pasta fora da tua pasta de utilizador, por exemplo noutro disco.',
   'A backup is already running on this computer. Wait for it to finish.': 'Já está a decorrer uma cópia neste computador. Espera que termine.',
   'Automatic backups need this computer to keep the key of your backup. Tick “Open this backup on this computer without the password” first.': 'As cópias automáticas precisam que este computador guarde a chave da tua cópia. Assinala primeiro «Abrir esta cópia neste computador sem a palavra-passe».',
-  'Automatic backups are on: {when}.': 'Cópias automáticas ligadas: {when}.',
-  'every hour': 'a cada hora',
   'every day': 'todos os dias',
-  'every week': 'todas as semanas',
   'Back up automatically': 'Fazer cópias automaticamente',
   'XkyHold-wd backs up by itself, also with this window closed, and tells you only if something goes wrong.': 'O XkyHold-wd faz as cópias sozinho, também com esta janela fechada, e só te avisa se alguma coisa correr mal.',
   'Off': 'Desligado',
@@ -246,10 +242,6 @@ export const ptPT: Record<string, string> = {
     'e mais {n}, listados no registo',
   'Another backup is running on this computer right now. Wait for it to finish.':
     'Está a correr outra cópia neste computador. Espera que termine.',
-  '1 item was not saved in the last backup (in use, online-only or with an invalid name).':
-    '1 item não foi guardado na última cópia (em uso, só online ou com um nome inválido).',
-  '{n} items were not saved in the last backup (in use, online-only or with an invalid name).':
-    '{n} itens não foram guardados na última cópia (em uso, só online ou com um nome inválido).',
   'Reminders appear in this window when you open it.':
     'Os lembretes aparecem nesta janela quando a abres.',
   'Always left out: temporary files (AppData\\Local\\Temp) and the Windows registry files. Online-only OneDrive files are counted but never downloaded.':
@@ -376,4 +368,32 @@ export const ptPT: Record<string, string> = {
   'Sizes are for your whole user folder.': 'Os tamanhos são da pasta de utilizador inteira.',
   'Makes sure every part of your backup is there. The full check also reads all of the backup, which takes longer.':
     'Confirma que não falta nenhuma parte da cópia. A verificação completa também lê a cópia toda, o que demora mais.',
+
+  // Home, Restore and waiting
+  '{when}, an older backup lost data': '{when}, uma cópia antiga perdeu dados',
+  'Your user has no permission to open them, or they changed at that moment. The rest of the backup is complete. If you do not need them, leave their folder out in Settings.':
+    'O teu utilizador não tem permissão para os abrir, ou mudaram nesse momento. O resto da cópia está completo. Se não precisares deles, deixa a pasta de fora nas Definições.',
+  '1 item was not saved in the last backup': '1 item não foi guardado na última cópia',
+  '{n} items were not saved in the last backup': '{n} itens não foram guardados na última cópia',
+  'In use, online-only or with an invalid name': 'Em uso, só online ou com um nome inválido',
+  'Close the programs that use them and make another backup. Online-only files stay in your OneDrive: they are not downloaded.':
+    'Fecha os programas que os estão a usar e faz outra cópia. Os ficheiros só online ficam no teu OneDrive: não são descarregados.',
+  'Opening the vault…': 'A abrir o cofre…',
+  'Looking for the right key…': 'A procurar a chave certa…',
+  'Leafing through old backups…': 'A folhear as cópias antigas…',
+  'Travelling in time…': 'A viajar no tempo…',
+  'Dusting the archive…': 'A limpar o pó ao arquivo…',
+  'Reading the labels…': 'A ler as etiquetas…',
+  'Counting the boxes…': 'A contar as caixas…',
+  'Waking the archivist…': 'A acordar o arquivista…',
+  'Turning the clock back…': 'A andar com o relógio para trás…',
+  'Polishing the padlock…': 'A polir o cadeado…',
+  'Following the breadcrumbs…': 'A seguir as migalhas…',
+  'Looking under the mattress…': 'A espreitar debaixo do colchão…',
+  'The latest': 'A mais recente',
+  'Show 1 hidden': 'Mostrar 1 oculto',
+  'Show {n} hidden': 'Mostrar {n} ocultos',
+  '1 selected': '1 selecionado',
+  '{n} selected': '{n} selecionados',
+  'Restore to another place': 'Restaurar noutro sítio',
 }

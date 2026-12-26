@@ -6,6 +6,7 @@
   import { app, backupNow, signIn, start, stopJob } from './state/app.svelte'
   import type { View } from './state/app.svelte'
   import Home from './ui/Home.svelte'
+  import Loading from './ui/Loading.svelte'
   import Restore from './ui/Restore.svelte'
   import Settings from './ui/Settings.svelte'
   import Wizard from './ui/Wizard.svelte'
@@ -79,7 +80,7 @@
       {#if app.error}
         <div class="banner warn" role="alert"><span>{app.error}</span></div>
       {:else}
-        <p class="muted">{t('Loading…')}</p>
+        <Loading />
       {/if}
     {:else if inWizard}
       <Wizard done={finishWizard} />
