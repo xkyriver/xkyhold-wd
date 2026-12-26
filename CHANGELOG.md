@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.7 — 2026-12-26
 
 - XkyHold-wd tells you when a new version is available, with what it brings,
   and opens its page. It looks at most once a day, sends nothing about you, and
