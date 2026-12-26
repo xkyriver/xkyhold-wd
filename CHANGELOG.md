@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.8 — 2026-12-26
 
 - The top of the window shows the first letter of your Google account instead
   of the whole address, or a disk for a folder. The address is one click away,
