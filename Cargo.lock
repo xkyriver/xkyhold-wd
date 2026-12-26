@@ -5625,7 +5625,7 @@ dependencies = [
 
 [[package]]
 name = "xkyhold-wd"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "serde",
  "serde_json",
@@ -5641,7 +5641,7 @@ dependencies = [
 
 [[package]]
 name = "xkyhold-wd-app"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "serde",
  "tempfile",
@@ -5655,7 +5655,7 @@ dependencies = [
 
 [[package]]
 name = "xkyhold-wd-cli"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "clap",
  "rpassword",
@@ -5668,11 +5668,11 @@ dependencies = [
 
 [[package]]
 name = "xkyhold-wd-probe-files"
-version = "1.0.5"
+version = "1.0.6"
 
 [[package]]
 name = "xkyhold-wd-probe-oauth"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "base64 0.23.1",
  "getrandom 0.4.3",
