@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Settings is now one short list, with what each thing is set to. What to
+  save, checking the backup, where it is and the password have a page of
+  their own, and problems show in the list itself.
+- "What to save" starts with the suggestions that take the most space; the
+  others are one click away, and patterns are under "Advanced".
+- Going from "Only some folders" to the whole user folder and back brings the
+  chosen folders back, while the page is open.
+- A choice made while the window was reading its state could show the old
+  value for some seconds, and the next choice could then undo it.
+
 ## 1.0.3 — 2026-12-25
 
 - With "Only some folders", a chosen folder that was deleted, moved or renamed
