@@ -381,7 +381,7 @@ Melhorias pendentes vistas na Fase 7 (21/11/2026), sem data:
   - **Testes automáticos** a passar em Linux e no Windows. **Visto na VM** (`scripts/vm/run-window-apart.ps1`: pasta de utilizador, definições e sessões Google à parte): cópia numa pasta local, detalhes técnicos, e o endereço do Gmail a chegar inteiro ao Chrome. **Visto com um motor simulado:** mudar, cancelar, palavra-passe errada, cópia nova e voltar.
   - **Testado pelo proprietário a 26/12/2026** na VM, com o Google a sério e duas contas: criar, cancelar, mudar, voltar. No fim, o Gestor de Credenciais tinha só a sessão e a chave da conta em uso; a app instalada, as suas chaves e a tarefa agendada ficaram iguais.
   - **Por testar:** "Outro programa de email" (a VM não tem nenhum).
-- **Versão 1.0.6 preparada a 26/12/2026** (por publicar): instalador feito na VM a partir de `6a5bf53` (3 937 205 bytes), em `target/release-1.0.6/` com `SHA256SUMS`. Visto na VM: instala por cima da 1.0.5 com as definições, as chaves e a tarefa iguais, abre com a conta no topo, e desinstala.
+- **Versão 1.0.6 publicada a 26/12/2026** com o "sim" do proprietário (etiqueta assinada `v1.0.6` em `6a5bf53`; o ficheiro público é igual ao preparado): instalador feito na VM a partir de `6a5bf53` (3 937 205 bytes), em `target/release-1.0.6/` com `SHA256SUMS`. Visto na VM: instala por cima da 1.0.5 com as definições, as chaves e a tarefa iguais, abre com a conta no topo, e desinstala.
 
 ## 8. Questões em aberto
 
