@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.4 — 2026-12-26
 
 - Settings is now one short list, with what each thing is set to. What to
   save, checking the backup, where it is and the password have a page of
