@@ -94,6 +94,14 @@ pub struct Settings {
     /// once a day.
     pub last_reminded: Option<String>,
     pub last_problem: Option<String>,
+    /// Look for a new version when the window opens, at most once a day.
+    pub check_updates: bool,
+    /// When the last look was.
+    pub update_checked: Option<String>,
+    /// The newer version it found.
+    pub update_latest: Option<crate::update::Available>,
+    /// The version set aside with "Not now".
+    pub update_skipped: Option<String>,
 }
 
 impl Default for Settings {
@@ -114,6 +122,10 @@ impl Default for Settings {
             notify_success: false,
             last_reminded: None,
             last_problem: None,
+            check_updates: true,
+            update_checked: None,
+            update_latest: None,
+            update_skipped: None,
         }
     }
 }

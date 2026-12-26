@@ -11,6 +11,7 @@
   import Icon from './Icon.svelte'
   import Row from './Row.svelte'
   import What from './What.svelte'
+  import About from './settings/About.svelte'
   import Check from './settings/Check.svelte'
   import Password from './settings/Password.svelte'
   import Place from './settings/Place.svelte'
@@ -25,6 +26,7 @@
     check: 'Check backup',
     place: 'Where your backup is',
     password: 'Password',
+    about: 'Version and updates',
   }
   const AUTOMATIC: { id: Settings['automatic']; label: string }[] = [
     // i18n-keys
@@ -82,6 +84,8 @@
     <Check />
   {:else if app.page === 'place'}
     <Place />
+  {:else if app.page === 'about'}
+    <About />
   {:else}
     <Password />
   {/if}
@@ -189,7 +193,13 @@
           <option value="dark">{t('Dark')}</option>
         </select>
       </Row>
-      <Row icon="info" label="XkyHold-wd {status.version}" value={t('New versions are announced on the XkyHold site.')} />
+      <Row
+        icon="info"
+        id="line-about"
+        label={t('Version and updates')}
+        value={app.update ? t('Version {v} is available', { v: app.update.version }) : status.version}
+        open={() => (app.page = 'about')}
+      />
     </div>
   </section>
 {/if}

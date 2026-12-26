@@ -1027,6 +1027,7 @@ struct SettingsPatch {
     theme: Option<String>,
     automatic: Option<String>,
     notify_success: Option<bool>,
+    check_updates: Option<bool>,
 }
 
 #[tauri::command]
@@ -1080,6 +1081,9 @@ async fn save_settings(patch: SettingsPatch) -> Res<Settings> {
         }
         if let Some(v) = patch.notify_success {
             s.notify_success = v;
+        }
+        if let Some(v) = patch.check_updates {
+            s.check_updates = v;
         }
         Ok(())
     })?;
@@ -1263,6 +1267,74 @@ async fn report_email(gmail: bool, subject: String, body: String) -> Res<()> {
     Ok(xkyhold_wd_app::report::open_email(gmail, &subject, &body)?)
 }
 
+/// A newer version to show, if any. Without `now` it looks at most once a
+/// day, and a failure shows nothing; with `now` (Settings → "Check now") a
+/// failure is reported.
+#[tauri::command]
+async fn update_check(now: bool) -> Res<Option<xkyhold_wd_app::update::Available>> {
+    blocking(move || match xkyhold_wd_app::update::check(now) {
+        Ok(found) => Ok(found),
+        Err(e) if now => Err(ui("update-check", &e.to_string())),
+        Err(e) => {
+            // The message already starts with "update check: ".
+            let e = e.to_string();
+            xkyhold_wd_app::log(&format!(
+                "update check: {}",
+                e.trim_start_matches("update check: ")
+            ));
+            Ok(Settings::load()
+                .ok()
+                .as_ref()
+                .and_then(xkyhold_wd_app::update::shown))
+        }
+    })
+    .await
+}
+
+/// "Not now" on a new version.
+#[tauri::command]
+async fn update_skip(version: String) -> Res<()> {
+    Ok(xkyhold_wd_app::update::skip(&version)?)
+}
+
+/// Opens the page of the new version; nothing outside the releases.
+#[tauri::command]
+async fn open_release() -> Res<()> {
+    let page = Settings::load()?
+        .update_latest
+        .map(|a| a.page)
+        .filter(|p| {
+            p.starts_with(xkyhold_wd_app::update::RELEASES) && !p.contains(char::is_whitespace)
+        })
+        .unwrap_or_else(|| format!("{}latest", xkyhold_wd_app::update::RELEASES));
+    if xkyhold_wd_app::open_in_browser(&page) {
+        return Ok(());
+    }
+    Err(ui("other", "Windows did not open the page"))
+}
+
+/// The pages the bottom of the window links to, and nothing else.
+fn page_url(page: &str, portuguese: bool) -> Option<&'static str> {
+    Some(match (page, portuguese) {
+        ("privacy", false) => "https://xkyhold.xkyriver.com/privacy.html#windows",
+        ("privacy", true) => "https://xkyhold.xkyriver.com/privacy.html#windows-pt",
+        ("terms", false) => "https://xkyhold.xkyriver.com/terms.html",
+        ("terms", true) => "https://xkyhold.xkyriver.com/terms.html#pt",
+        ("source", _) => "https://github.com/xkyriver/xkyhold-wd",
+        _ => return None,
+    })
+}
+
+/// Opens one of those pages in the browser.
+#[tauri::command]
+async fn open_page(page: String, portuguese: bool) -> Res<()> {
+    let url = page_url(&page, portuguese).ok_or_else(|| ui("usage", "unknown page"))?;
+    if xkyhold_wd_app::open_in_browser(url) {
+        return Ok(());
+    }
+    Err(ui("other", "Windows did not open the page"))
+}
+
 /// The window may close; when a job runs it asks first.
 #[tauri::command]
 fn close_now(app: AppHandle) {
@@ -1317,6 +1389,10 @@ pub fn run() {
             open_issues,
             report_details,
             report_email,
+            open_page,
+            update_check,
+            update_skip,
+            open_release,
             close_now,
         ]);
     #[cfg(debug_assertions)]
@@ -1335,6 +1411,14 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_known_pages_open() {
+        for page in ["privacy", "terms", "source"] {
+            assert!(page_url(page, true).unwrap().starts_with("https://"));
+        }
+        assert_eq!(page_url("https://example.com", false), None);
+    }
 
     #[test]
     fn folder_names() {

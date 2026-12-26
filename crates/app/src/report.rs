@@ -47,6 +47,7 @@ const KINDS: &[&str] = &[
     "root",
     "running-here",
     "scheduler",
+    "update-check",
     "session",
     "settings",
     "usage",
@@ -77,6 +78,7 @@ const LINES: &[(&str, &str)] = &[
     ("removing old backups failed", "removing old backups failed"),
     ("scheduled run: ", "scheduled run failed"),
     ("the browser did not open", "browser not opened"),
+    ("update check: ", "update-check"),
     (
         "the list of items not stored could not be written",
         "list of items not stored not written",

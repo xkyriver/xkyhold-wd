@@ -2,16 +2,16 @@
 // the banners. Screens read `app` and call the functions below.
 
 import { api, on } from '../lib/api'
-import type { JobDone, Secret, Settings, Status, UiError } from '../lib/api'
+import type { Available, JobDone, Secret, Settings, Status, UiError } from '../lib/api'
 import { formatBytes } from '../lib/format'
-import { applyLanguage, fileCount, formatWhen, t } from '../lib/i18n.svelte'
+import { applyLanguage, fileCount, formatWhen, i18n, t } from '../lib/i18n.svelte'
 
 /** The shortest password a backup accepts. */
 export const MIN_PASSWORD = 8
 
 export type View = 'home' | 'restore' | 'settings'
 /** The pages inside Settings. */
-export type Page = 'what' | 'check' | 'place' | 'password'
+export type Page = 'what' | 'check' | 'place' | 'password' | 'about'
 
 export interface Job {
   kind: 'backup' | 'restore' | 'check'
@@ -33,6 +33,8 @@ export const app = $state({
   opening: false,
   job: null as Job | null,
   error: null as string | null,
+  /** A newer version to offer. */
+  update: null as Available | null,
   /** "Report a problem" is open. */
   reporting: false,
   /** The last error was the Google session running out. */
@@ -113,6 +115,8 @@ export function explain(err: unknown): string {
       return t('XkyHold-wd only works with what is inside your user folder.')
     case 'root':
       return t('XkyHold-wd does not run as administrator. Close it and open it normally, without “Run as administrator”.')
+    case 'update-check':
+      return t('Could not look for a new version. Check your internet connection and try again.')
     case 'keyring':
       return t('The Windows Credential Manager could not be used. Try again; if it keeps failing, restart Windows.')
     case 'no-client':
@@ -394,6 +398,37 @@ function finished(done: JobDone): void {
   void refresh()
 }
 
+/**
+ * Looks for a newer version: at most once a day when the window opens, or
+ * `now` from Settings (which reports a failure). Never during a job.
+ */
+export async function lookForUpdate(now: boolean): Promise<void> {
+  try {
+    app.update = await api.updateCheck(now)
+    if (now) await refresh()
+  } catch (err) {
+    if (now) throw err
+  }
+}
+
+/** "Not now": this version is not offered again; the next one is. */
+export async function skipUpdate(): Promise<void> {
+  if (!app.update) return
+  const version = app.update.version
+  app.update = null
+  await api.updateSkip(version).catch(fail)
+}
+
+/** The page of the new version, with its installer. */
+export async function openRelease(): Promise<void> {
+  await api.openRelease().catch(fail)
+}
+
+/** "Privacy", "Terms" and "Source code", in the browser. */
+export async function openPage(page: 'privacy' | 'terms' | 'source'): Promise<void> {
+  await api.openPage(page, i18n.lang === 'pt-PT').catch(fail)
+}
+
 export async function start(): Promise<void> {
   await on.progress((p) => {
     if (!app.job) return
@@ -410,6 +445,7 @@ export async function start(): Promise<void> {
     fail(err)
   }
   app.ready = true
+  void lookForUpdate(false)
   await openBackup()
   // Backups from the CLI (and, later, the scheduled task) run in another
   // process: notice them and their end.

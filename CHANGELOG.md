@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- XkyHold-wd tells you when a new version is available, with what it brings,
+  and opens its page. It looks at most once a day, sends nothing about you, and
+  can be turned off in Settings, under "Version and updates".
+- The bottom of the window has the same links in XkyHold, XkyHold-lx and
+  XkyHold-wd: report a problem, privacy, terms and source code.
+
 ## 1.0.6 — 2026-12-26
 
 - The top of the window always shows the Google account your backup is in, or

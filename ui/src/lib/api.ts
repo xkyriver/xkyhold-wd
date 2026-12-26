@@ -49,6 +49,24 @@ export interface Settings {
   last_backup: LastBackup | null
   automatic: 'off' | 'hourly' | 'daily' | 'weekly'
   notify_success: boolean
+  check_updates: boolean
+  update_checked: string | null
+}
+
+/** A newer version of XkyHold-wd. */
+export interface Available {
+  version: string
+  /** Every version not installed yet, newest first. */
+  releases?: ReleaseNote[]
+}
+
+export interface ReleaseNote {
+  version: string
+  importance: 'normal' | 'recommended' | 'important'
+  why_en: string
+  why_pt: string
+  notes_en: string
+  notes_pt: string
 }
 
 export interface Status {
@@ -167,7 +185,7 @@ export const api = {
   checkStart: (full: boolean) => invoke<void>('check_start', { full }),
   saveSettings: (
     patch: Partial<
-      Pick<Settings, 'what' | 'remind_days' | 'keep_months' | 'language' | 'theme' | 'automatic' | 'notify_success'>
+      Pick<Settings, 'what' | 'remind_days' | 'keep_months' | 'language' | 'theme' | 'automatic' | 'notify_success' | 'check_updates'>
     >,
   ) =>
     invoke<Settings>('save_settings', { patch }),
@@ -185,6 +203,11 @@ export const api = {
   reportDetails: (language: string) => invoke<string>('report_details', { language }),
   /** A new message in Gmail, or in the person's mail program. */
   reportEmail: (gmail: boolean, subject: string, body: string) => invoke<void>('report_email', { gmail, subject, body }),
+  updateCheck: (now: boolean) => invoke<Available | null>('update_check', { now }),
+  updateSkip: (version: string) => invoke<void>('update_skip', { version }),
+  openRelease: () => invoke<void>('open_release'),
+  /** A page of the site or the code, in the browser. */
+  openPage: (page: 'privacy' | 'terms' | 'source', portuguese: boolean) => invoke<void>('open_page', { page, portuguese }),
   closeNow: () => invoke<void>('close_now'),
 }
 

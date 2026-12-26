@@ -7,6 +7,7 @@ pub mod report;
 pub mod scan;
 pub mod schedule;
 pub mod settings;
+pub mod update;
 
 use std::fs::File;
 use std::io::Write as _;

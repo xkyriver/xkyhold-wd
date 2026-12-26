@@ -367,7 +367,7 @@ Melhorias pendentes vistas na Fase 7 (21/11/2026), sem data:
 - **Visto pela linha de comandos** (build de debug): Google Drive (criar, duas cópias, `check --full` e restauro igual, na pasta `XkyHold-wd test 1.0.3`); disco cheio, com a cópia seguinte a aproveitar o que já lá estava.
 - **Publicada a 25/12/2026** com o "sim" do proprietário: <https://github.com/xkyriver/xkyhold-wd/releases/tag/v1.0.3> (etiqueta assinada `v1.0.3` em `a9d7472`).
 - **Por ver:** um `CACHEDIR.TAG` só online verdadeiro, e o Drive pela janela da app instalada (só pela linha de comandos).
-- **Diferenças que ficam em relação à lx** (funcionalidades, não correções): aviso de perdas, verificação mensal, lembrete da palavra-passe, atualização pela app e desligar no fim.
+- **Diferenças que ficam em relação à lx** (funcionalidades, não correções): aviso de perdas, verificação mensal, lembrete da palavra-passe, instalar a versão nova pela app e desligar no fim.
 - **Definições arrumadas (26/12/2026; publicado na 1.0.4):** o desenho aprovado pelo proprietário na XkyHold-lx, com uma lista curta em três grupos e páginas próprias (`app.page`, `ui/src/ui/settings/`). Diferenças em relação à lx: não há página de atualizações nem outros discos; "Discos de máquinas virtuais" aparece entre as maiores quando há WSL ou Docker, porque também os deixa de fora. Vem também a correção de `refresh`: uma escolha feita enquanto a janela relia o estado podia aparecer desfeita e perder-se com a seguinte.
 - **Visto na VM** (build de debug, definições à parte, sem tarefa agendada): escolher pastas, mudar de ideias, padrões, tempo a manter, cópia e verificação. **Por testar:** "Remover deste computador" na página nova.
 - **Versão 1.0.4 publicada a 26/12/2026** com o "sim" do proprietário (etiqueta assinada `v1.0.4` em `0df0438`): instalador em `target/release-1.0.4/`. Visto na VM: instala por cima da 1.0.3 com as definições iguais, abre e desinstala.
@@ -382,6 +382,10 @@ Melhorias pendentes vistas na Fase 7 (21/11/2026), sem data:
   - **Testado pelo proprietário a 26/12/2026** na VM, com o Google a sério e duas contas: criar, cancelar, mudar, voltar. No fim, o Gestor de Credenciais tinha só a sessão e a chave da conta em uso; a app instalada, as suas chaves e a tarefa agendada ficaram iguais.
   - **Por testar:** "Outro programa de email" (a VM não tem nenhum).
 - **Versão 1.0.6 publicada a 26/12/2026** com o "sim" do proprietário (etiqueta assinada `v1.0.6` em `6a5bf53`; o ficheiro público é igual ao preparado): instalador feito na VM a partir de `6a5bf53` (3 937 205 bytes), em `target/release-1.0.6/` com `SHA256SUMS`. Visto na VM: instala por cima da 1.0.5 com as definições, as chaves e a tarefa iguais, abre com a conta no topo, e desinstala.
+- **Avisar de versões novas e rodapé igual nas três apps (26/12/2026; a pedido do proprietário; por publicar):** `crates/app/src/update.rs`, como na lx (`docs/UPDATES.md` 4.7 desse repositório): ao abrir a janela, no máximo uma vez por dia, lê o `latest.json` da última release; Definições → "Versão e atualizações" tem "Procurar agora" e o interruptor. Não descarrega nem instala: abre a página da versão. A tarefa agendada nunca procura.
+  - **Cada release passa a levar um `latest.json`:** `python3 -I scripts/latest_json.py write <versão> target/release-<versão>`. As notas vêm do `CHANGELOG.md`, de `packaging/notes/<versão>.pt-PT.md` e de `packaging/notes/importance.json`. Sem esse ficheiro na última release, "Procurar agora" diz que não conseguiu.
+  - Rodapé: "Reportar um problema", "Privacidade", "Termos" e "Código-fonte", que abrem no navegador (`open_page`, só endereços fixos).
+  - Visto na VM com um `latest.json` servido nela própria: aviso no Início e nas Definições, "Agora não", mensagem sem ligação, e as páginas certas entregues ao Chrome. O pedido só leva o nome e a versão da app. Testes automáticos a passar em Linux e Windows.
 
 ## 8. Questões em aberto
 

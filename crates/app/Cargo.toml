@@ -10,6 +10,8 @@ publish.workspace = true
 [dependencies]
 serde.workspace = true
 toml.workspace = true
+serde_json.workspace = true
+ureq = { version = "3", features = ["json"] }
 xkyhold-core.workspace = true
 xkyhold-dest-drive.workspace = true
 xkyhold-dest-local.workspace = true
