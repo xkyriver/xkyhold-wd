@@ -358,6 +358,7 @@ export const ptPT: Record<string, string> = {
   'Show all {n}': 'Mostrar as {n} sugestões',
   'Advanced': 'Avançado',
   'Automatic backups need this.': 'As cópias automáticas precisam disto.',
+  'Sign in': 'Iniciar sessão',
   'Not signed in': 'Sem sessão iniciada',
   'Sign out': 'Terminar sessão',
   'Whole user folder, except what you left out': 'Toda a pasta de utilizador, menos o que deixaste de fora',

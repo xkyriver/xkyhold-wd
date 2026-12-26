@@ -3,7 +3,7 @@
   import { fileCount, formatWhen, t } from '../lib/i18n.svelte'
   import { reminder } from '../lib/reminder'
   import { api } from '../lib/api'
-  import { app, backupNow, checkSummary, openBackup, stopJob } from '../state/app.svelte'
+  import { app, backupAccount, backupNow, checkSummary, openBackup, stopJob } from '../state/app.svelte'
   import type { Page } from '../state/app.svelte'
   import Fold from './Fold.svelte'
   import Loading from './Loading.svelte'
@@ -112,7 +112,7 @@
     <Row
       icon={target?.kind === 'drive' ? 'cloud' : 'disk'}
       label={target?.kind === 'drive' ? t('Google Drive · {name}', { name: target.name }) : (target?.path ?? '')}
-      value={last ? `${fileCount(last.files)} · ${formatBytes(last.bytes)}` : ''}
+      value={[target?.kind === 'drive' && backupAccount(), last && `${fileCount(last.files)} · ${formatBytes(last.bytes)}`].filter(Boolean).join(' · ')}
       open={() => settings('place')}
     />
     {#if status.scheduler}
