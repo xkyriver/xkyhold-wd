@@ -368,9 +368,9 @@ Melhorias pendentes vistas na Fase 7 (21/11/2026), sem data:
 - **Publicada a 25/12/2026** com o "sim" do proprietário: <https://github.com/xkyriver/xkyhold-wd/releases/tag/v1.0.3> (etiqueta assinada `v1.0.3` em `a9d7472`).
 - **Por ver:** um `CACHEDIR.TAG` só online verdadeiro, e o Drive pela janela da app instalada (só pela linha de comandos).
 - **Diferenças que ficam em relação à lx** (funcionalidades, não correções): aviso de perdas, verificação mensal, lembrete da palavra-passe, atualização pela app e desligar no fim.
-- **Definições arrumadas (26/12/2026; por publicar):** o desenho aprovado pelo proprietário na XkyHold-lx, com uma lista curta em três grupos e páginas próprias (`app.page`, `ui/src/ui/settings/`). Diferenças em relação à lx: não há página de atualizações nem outros discos; "Discos de máquinas virtuais" aparece entre as maiores quando há WSL ou Docker, porque também os deixa de fora. Vem também a correção de `refresh`: uma escolha feita enquanto a janela relia o estado podia aparecer desfeita e perder-se com a seguinte.
+- **Definições arrumadas (26/12/2026; publicado na 1.0.4):** o desenho aprovado pelo proprietário na XkyHold-lx, com uma lista curta em três grupos e páginas próprias (`app.page`, `ui/src/ui/settings/`). Diferenças em relação à lx: não há página de atualizações nem outros discos; "Discos de máquinas virtuais" aparece entre as maiores quando há WSL ou Docker, porque também os deixa de fora. Vem também a correção de `refresh`: uma escolha feita enquanto a janela relia o estado podia aparecer desfeita e perder-se com a seguinte.
 - **Visto na VM** (build de debug, definições à parte, sem tarefa agendada): escolher pastas, mudar de ideias, padrões, tempo a manter, cópia e verificação. **Por testar:** "Remover deste computador" na página nova.
-- **Versão 1.0.4 preparada a 26/12/2026** (commit `0df0438`, por publicar): instalador em `target/release-1.0.4/`. Visto na VM: instala por cima da 1.0.3 com as definições iguais, abre e desinstala.
+- **Versão 1.0.4 publicada a 26/12/2026** com o "sim" do proprietário (etiqueta assinada `v1.0.4` em `0df0438`): instalador em `target/release-1.0.4/`. Visto na VM: instala por cima da 1.0.3 com as definições iguais, abre e desinstala.
 
 ## 8. Questões em aberto
 
