@@ -386,6 +386,7 @@ Melhorias pendentes vistas na Fase 7 (21/11/2026), sem data:
   - **Cada release passa a levar um `latest.json`:** `python3 -I scripts/latest_json.py write <versão> target/release-<versão>`. As notas vêm do `CHANGELOG.md`, de `packaging/notes/<versão>.pt-PT.md` e de `packaging/notes/importance.json`. Sem esse ficheiro na última release, "Procurar agora" diz que não conseguiu.
   - Rodapé: "Reportar um problema", "Privacidade", "Termos" e "Código-fonte", que abrem no navegador (`open_page`, só endereços fixos).
   - Visto na VM com um `latest.json` servido nela própria: aviso no Início e nas Definições, "Agora não", mensagem sem ligação, e as páginas certas entregues ao Chrome. O pedido só leva o nome e a versão da app. Testes automáticos a passar em Linux e Windows.
+- **Conformidade com as convenções das apps XKYRIVER (31/12/2026, por publicar; no `CHANGELOG.md` em "Unreleased"):** lista de novidades nas Definições e um aviso, uma vez por versão e por computador (`ui/src/lib/news.ts`; quem é novo não o vê); datas DD/MM/AAAA e 24 horas nas duas línguas; as frases de espera param sem rede, se a cópia estiver no Google Drive; `CHANGELOG.md` com o formato comum; `npm run check` compara versão, novidades e `CHANGELOG.md`. As diferenças em relação às convenções estão em `docs/DECISIONS.md`. A versão não subiu (1.0.8): ao preparar a próxima, juntar a entrada dela às novidades. Visto no navegador com um motor simulado; por ver na janela real. CI novo para `windows-latest` (`.github/workflows/ci.yml`), que ainda nunca correu.
 
 ## 8. Questões em aberto
 

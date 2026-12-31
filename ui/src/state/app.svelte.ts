@@ -37,6 +37,8 @@ export const app = $state({
   update: null as Available | null,
   /** "Report a problem" is open. */
   reporting: false,
+  /** The list of what's new is open. */
+  newsOpen: false,
   /** The last error was the Google session running out. */
   expired: false,
   notice: null as string | null,

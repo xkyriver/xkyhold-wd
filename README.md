@@ -17,3 +17,19 @@ changed in each version: [CHANGELOG.md](CHANGELOG.md).
 - Files locked by another program are skipped and listed.
 - Repositories written by XkyHold-wd can be restored by XkyHold web and
   XkyHold-lx, and the other way round.
+
+## Versions
+
+One version, `major.minor.patch`: minor for something new, patch for fixes.
+Each has an entry in `CHANGELOG.md` (what waits for the next one is under
+"Unreleased") and notes in Portuguese in `packaging/notes/`. What people
+notice also goes in `ui/src/lib/news.ts`, in both languages: the app lists it
+in Settings and says once that there is something new. `npm run check` checks
+that they agree.
+
+What differs from the conventions of the XKYRIVER apps, and why, is in
+[docs/DECISIONS.md](docs/DECISIONS.md).
+
+## License
+
+AGPL-3.0-only. See `LICENSE`.

@@ -1,13 +1,22 @@
 # Changelog
 
-## 1.0.8 — 2026-12-26
+## Unreleased
+
+- "What's new", in Settings, lists what each version brought, in English and
+  Portuguese. After an update, XkyHold-wd says once that there is something new.
+- Dates are DD/MM/YYYY with a 24-hour clock in both languages.
+- With no internet connection, the words shown while something loads stop, and
+  the window says why.
+- At the bottom of the window, only the name xkyriver has the color of the app.
+
+## 1.0.8 (2026-12-26)
 
 - The top of the window shows the first letter of your Google account instead
   of the whole address, or a disk for a folder. The address is one click away,
   and on Home, next to the backup. When you are signed out, "Sign in" shows
   next to the letter.
 
-## 1.0.7 — 2026-12-26
+## 1.0.7 (2026-12-26)
 
 - XkyHold-wd tells you when a new version is available, with what it brings,
   and opens its page. It looks at most once a day, sends nothing about you, and
@@ -15,7 +24,7 @@
 - The bottom of the window has the same links in XkyHold, XkyHold-lx and
   XkyHold-wd: report a problem, privacy, terms and source code.
 
-## 1.0.6 — 2026-12-26
+## 1.0.6 (2026-12-26)
 
 - The top of the window always shows the Google account your backup is in, or
   its folder. Clicking the account lets you sign out or move to another one.
@@ -29,7 +38,7 @@
   details can be read first and left out, and never have names of files, your
   account or your password.
 
-## 1.0.5 — 2026-12-26
+## 1.0.5 (2026-12-26)
 
 - Home answers first: how your files are, when the last backup was and the
   button for a new one. Where the backup is, automatic backups and the check
@@ -43,7 +52,7 @@
 - When something takes a while to load, a spinner and turning words show that
   the app is working.
 
-## 1.0.4 — 2026-12-26
+## 1.0.4 (2026-12-26)
 
 - Settings is now one short list, with what each thing is set to. What to
   save, checking the backup, where it is and the password have a page of
@@ -55,7 +64,7 @@
 - A choice made while the window was reading its state could show the old
   value for some seconds, and the next choice could then undo it.
 
-## 1.0.3 — 2026-12-25
+## 1.0.3 (2026-12-25)
 
 - With "Only some folders", a chosen folder that was deleted, moved or renamed
   was passed over without a word. The app now says which ones are missing,
@@ -88,7 +97,7 @@
   downloaded.
 - A full disk, a read-only place and damaged settings have their own messages.
 
-## 1.0.2 — 2026-12-24
+## 1.0.2 (2026-12-24)
 
 - With "Only some folders", a chosen folder that had been left out of the
   whole user folder before was not saved, without a word. It is saved now.
@@ -96,7 +105,7 @@
 - "What to save" no longer says "In the backup" for suggestions that the
   folders leave out, and shows what is left out inside a chosen folder.
 
-## 1.0.1 — 2026-12-24
+## 1.0.1 (2026-12-24)
 
 - When a check finds damaged or missing data, the next backup now really
   sends it again. Before, it could say all went well and still miss it.
@@ -114,6 +123,6 @@
 - "Keep backups" never removes the latest backup of a computer, even when
   several computers share one backup.
 
-## 1.0.0 — 2026-11-21
+## 1.0.0 (2026-11-21)
 
 - First release.
