@@ -15,7 +15,7 @@
   const body = $derived(include && technical ? `${message.trim()}\n\n---\n${technical}` : message.trim())
 
   $effect(() => dialog?.showModal())
-  void api.reportDetails(i18n.lang).then((d) => (technical = d), () => {})
+  void api.reportDetails(i18n.lang).then((d) => (technical = d.replace('\nRecent errors', `\nNetwork: ${navigator.onLine ? 'online' : 'offline'}\nRecent errors`)), () => {})
 
   /** Windows opens addresses of about 2000 characters at most; the rest of it is the subject and so on. */
   const MAX_BODY = 1700
