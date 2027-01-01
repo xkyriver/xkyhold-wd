@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2027-01-01)
 
 - "What's new", in Settings, lists what each version brought, in English and
   Portuguese. After an update, XkyHold-wd says that there is

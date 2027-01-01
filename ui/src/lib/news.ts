@@ -14,6 +14,24 @@ export interface News {
 
 export const NEWS: News[] = [
   {
+    version: '1.1.0',
+    date: '01/01/2027',
+    items: [
+      {
+        en: '“What’s new”, in Settings, lists what each version brought.',
+        'pt-PT': '“Novidades”, nas Definições, mostra o que cada versão trouxe.',
+      },
+      {
+        en: '“Sign out of Google” is at the bottom of Settings, in sight.',
+        'pt-PT': '“Terminar sessão da Google” está à vista, no fundo das Definições.',
+      },
+      {
+        en: '“About”, in Settings, says who makes the app and has its links.',
+        'pt-PT': '“Sobre”, nas Definições, diz quem faz a app e tem as ligações dela.',
+      },
+    ],
+  },
+  {
     version: '1.0.8',
     date: '26/12/2026',
     items: [
