@@ -207,7 +207,7 @@ export const api = {
   updateSkip: (version: string) => invoke<void>('update_skip', { version }),
   openRelease: () => invoke<void>('open_release'),
   /** A page of the site or the code, in the browser. */
-  openPage: (page: 'privacy' | 'terms' | 'source', portuguese: boolean) => invoke<void>('open_page', { page, portuguese }),
+  openPage: (page: 'privacy' | 'terms' | 'source' | 'mail' | 'apps', portuguese: boolean) => invoke<void>('open_page', { page, portuguese }),
   closeNow: () => invoke<void>('close_now'),
 }
 

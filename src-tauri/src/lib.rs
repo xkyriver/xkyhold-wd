@@ -1313,7 +1313,7 @@ async fn open_release() -> Res<()> {
     Err(ui("other", "Windows did not open the page"))
 }
 
-/// The pages the bottom of the window links to, and nothing else.
+/// What About links to, and nothing else.
 fn page_url(page: &str, portuguese: bool) -> Option<&'static str> {
     Some(match (page, portuguese) {
         ("privacy", false) => "https://xkyhold.xkyriver.com/privacy.html#windows",
@@ -1321,6 +1321,9 @@ fn page_url(page: &str, portuguese: bool) -> Option<&'static str> {
         ("terms", false) => "https://xkyhold.xkyriver.com/terms.html",
         ("terms", true) => "https://xkyhold.xkyriver.com/terms.html#pt",
         ("source", _) => "https://github.com/xkyriver/xkyhold-wd",
+        ("mail", _) => "mailto:privacy@xkyhold.xkyriver.com",
+        ("apps", false) => "https://xkyriver.com/",
+        ("apps", true) => "https://xkyriver.com/pt/",
         _ => return None,
     })
 }
@@ -1414,9 +1417,13 @@ mod tests {
 
     #[test]
     fn only_known_pages_open() {
-        for page in ["privacy", "terms", "source"] {
+        for page in ["privacy", "terms", "source", "apps"] {
             assert!(page_url(page, true).unwrap().starts_with("https://"));
         }
+        assert_eq!(
+            page_url("mail", true),
+            Some("mailto:privacy@xkyhold.xkyriver.com")
+        );
         assert_eq!(page_url("https://example.com", false), None);
     }
 
