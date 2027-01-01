@@ -3,8 +3,9 @@
 // the first argument of t() / translate() and in tables marked i18n-keys.
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const root = new URL('../src/', import.meta.url).pathname
+const root = fileURLToPath(new URL('../src/', import.meta.url))
 const files = []
 const walk = (dir) => {
   for (const name of readdirSync(dir)) {
