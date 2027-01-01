@@ -10,6 +10,11 @@ touched. The repository format lives in the XkyHold repository
 (`docs/FORMAT.md`, `docs/FORMAT-v2.md`, `docs/FORMAT-v2-windows.md`);
 change the spec first, then the code.
 
+XkyHold-wd follows the conventions of all XKYRIVER apps: `docs/CONVENTIONS.md` in
+the `xkyriver.com` project, next to this one. It is private: without that
+folder, this file and `docs/DECISIONS.md` are enough. What is different here,
+and why, is in `docs/DECISIONS.md`.
+
 ## Hard rules
 
 - What is backed up is `%USERPROFILE%` only: refuse source paths outside
